@@ -1,0 +1,8 @@
+/gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+
+# prevent line endings issues on windows
+*.sh text eol=lf
+Dockerfile text eol=lf
+.gitattributes text eol=lf
