@@ -1,4 +1,4 @@
-FROM postgres:alpine3.21
+FROM postgres:17-alpine
 
 ENV POSTGRES_USER=postgres \
     POSTGRES_DB=alphawash_db_v3 \

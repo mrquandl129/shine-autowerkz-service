@@ -24,9 +24,14 @@ FROM eclipse-temurin:17-jre-alpine
 
 ENV TZ=Asia/Ho_Chi_Minh
 
+# curl provides the HTTP probe used by the health check below.
+RUN apk add --no-cache curl
+
 # Copy the built jar file
 WORKDIR /app
 COPY --from=builder /app/build/libs/*.jar app.jar
 
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=5 \
+    CMD curl --fail --silent http://127.0.0.1:8080/v3/api-docs >/dev/null || exit 1
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
