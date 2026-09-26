@@ -48,6 +48,10 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/v3/api-docs.yaml")
                         .permitAll()
+                        // Servlet error dispatches must retain the original 5xx response.
+                        // Securing /error converts infrastructure failures into a misleading 401.
+                        .requestMatchers("/error")
+                        .permitAll()
                         .requestMatchers("/api/vehicles/check-plate")
                         .permitAll()
                         .requestMatchers("GET", API_SERVICE_CATEGORIES + "/**")
