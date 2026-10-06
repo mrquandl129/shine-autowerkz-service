@@ -11,10 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 public interface ServiceCatalogRepository extends JpaRepository<ServiceCatalog, Long> {
 
-    @Query("select c from ServiceCatalog c join fetch c.service s "
-            + "where c.deleteFlag = false and s.deleteFlag = false order by s.serviceName, c.code")
-    List<ServiceCatalog> findAllActiveWithService();
-
     @Transactional
     @Query(
             value =

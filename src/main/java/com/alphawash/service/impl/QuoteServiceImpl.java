@@ -37,8 +37,9 @@ public class QuoteServiceImpl implements QuoteService {
     public PageResponse<QuoteResponse> list(String search, QuoteStatus status, int page, int size) {
         Page<Quote> paged = quoteRepository.search(
                 (search != null && search.isBlank()) ? null : search, status, PageRequest.of(page, size));
-        List<QuoteResponse> content =
-                paged.getContent().stream().map(q -> toResponse(q, false)).toList();
+        List<QuoteResponse> content = paged.getContent().stream()
+                .map(q -> toResponse(q, false))
+                .toList();
         return PageResponse.<QuoteResponse>builder()
                 .content(content)
                 .page(page)
@@ -49,7 +50,6 @@ public class QuoteServiceImpl implements QuoteService {
     }
 
     @Override
-    @Transactional
     public QuoteResponse getById(UUID id) {
         Quote quote = findOrThrow(id);
         return toResponse(quote, true);

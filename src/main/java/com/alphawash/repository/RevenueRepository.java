@@ -27,12 +27,12 @@ public class RevenueRepository {
                 .getResultList();
         return tuples.stream()
                 .map(t -> new RevenueDto(
-                        toLocalDate(t.get("order_date")),
-                        text(t.get("service_type_code")),
-                        text(t.get("service_name")),
-                        text(t.get("service_type_name")),
-                        toBigDecimal(t.get("net_revenue")),
-                        toBigDecimal(t.get("gross_revenue"))))
+                        ((Date) t.get("order_date")).toLocalDate(),
+                        (String) t.get("service_type_code"),
+                        (String) t.get("service_name"),
+                        (String) t.get("service_type_name"),
+                        new BigDecimal(t.get("net_revenue").toString()),
+                        new BigDecimal(t.get("gross_revenue").toString())))
                 .toList();
     }
 
@@ -44,32 +44,10 @@ public class RevenueRepository {
                 .getResultList();
         return tuples.stream()
                 .map(t -> new FavoriteServiceRevenueDto(
-                        text(t.get("service_code")),
-                        text(t.get("service_name")),
-                        toLong(t.get("usage_count")),
-                        toBigDecimal(t.get("total_revenue"))))
+                        (String) t.get("service_code"),
+                        (String) t.get("service_name"),
+                        (Long) t.get("usage_count"),
+                        new BigDecimal(t.get("total_revenue").toString())))
                 .toList();
-    }
-
-    private static LocalDate toLocalDate(Object value) {
-        if (value instanceof LocalDate localDate) return localDate;
-        if (value instanceof Date date) return date.toLocalDate();
-        return value == null ? null : LocalDate.parse(value.toString());
-    }
-
-    private static BigDecimal toBigDecimal(Object value) {
-        if (value == null) return BigDecimal.ZERO;
-        if (value instanceof BigDecimal decimal) return decimal;
-        return new BigDecimal(value.toString());
-    }
-
-    private static long toLong(Object value) {
-        if (value == null) return 0L;
-        if (value instanceof Number number) return number.longValue();
-        return Long.parseLong(value.toString());
-    }
-
-    private static String text(Object value) {
-        return value == null ? null : value.toString();
     }
 }

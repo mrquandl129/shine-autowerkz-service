@@ -3,7 +3,6 @@
 build
 bin
 .gradle
-database
 *.iml
 *.class
 
@@ -22,20 +21,3 @@ database
 /script/exec.bat
 /script/exec.vbs
 launch.ps1
-
-# Do not send local credentials, history, customer records, or generated output to Docker.
-.git
-.env
-.env.*
-!.env.example
-.claude
-.gradle
-build
-node_modules
-.venv
-venv
-__pycache__
-*.pyc
-*.log
-*.tmp
-src/main/resources/data_customer_production.csv

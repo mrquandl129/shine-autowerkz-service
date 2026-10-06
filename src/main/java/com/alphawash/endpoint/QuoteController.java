@@ -56,7 +56,8 @@ public class QuoteController {
 
     @Operation(summary = "Cập nhật báo giá")
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<QuoteResponse>> update(@PathVariable UUID id, @RequestBody QuoteRequest request) {
+    public ResponseEntity<ApiResponse<QuoteResponse>> update(
+            @PathVariable UUID id, @RequestBody QuoteRequest request) {
         return ResponseEntity.ok(ApiResponse.success("Cập nhật báo giá thành công", quoteService.update(id, request)));
     }
 

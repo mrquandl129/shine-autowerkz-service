@@ -28,9 +28,7 @@ public class AutoLinkVehicleServiceImpl implements AutoLinkVehicleService {
         ClassifiedResult result = classify();
 
         long totalUnlinked = autoLinkRepository.countByCustomerIsNullAndDeleteFlagFalse();
-        int noOrders = (int) totalUnlinked
-                - result.previewItems().size()
-                - result.conflictItems().size();
+        int noOrders = (int) totalUnlinked - result.previewItems().size() - result.conflictItems().size();
 
         return AutoLinkPreviewResponse.builder()
                 .totalUnlinked((int) totalUnlinked)
@@ -48,9 +46,7 @@ public class AutoLinkVehicleServiceImpl implements AutoLinkVehicleService {
         ClassifiedResult result = classify();
 
         long totalUnlinked = autoLinkRepository.countByCustomerIsNullAndDeleteFlagFalse();
-        int noOrders = (int) totalUnlinked
-                - result.previewItems().size()
-                - result.conflictItems().size();
+        int noOrders = (int) totalUnlinked - result.previewItems().size() - result.conflictItems().size();
         int skipped = Math.max(noOrders, 0);
         int conflicts = result.conflictItems().size();
 

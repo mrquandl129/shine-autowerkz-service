@@ -5,13 +5,11 @@ import com.alphawash.converter.BrandWithModelConverter;
 import com.alphawash.dto.BrandDto;
 import com.alphawash.dto.BrandWithModelDto;
 import com.alphawash.entity.Brand;
-import com.alphawash.exception.BusinessException;
 import com.alphawash.repository.BrandRepository;
 import com.alphawash.service.BrandService;
 import com.alphawash.util.PatchHelper;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -65,10 +63,7 @@ public class BrandServiceImpl implements BrandService {
 
     @Override
     public BrandWithModelDto getBrandWithModelByBrandCode(String code) {
-        if (code == null || code.isBlank()) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Mã hãng xe không được để trống");
-        }
-        List<Object[]> row = brandRepository.findModelsByBrandCode(code.trim());
+        List<Object[]> row = brandRepository.findModelsByBrandId(code);
         return BrandWithModelConverter.map(row);
     }
 }

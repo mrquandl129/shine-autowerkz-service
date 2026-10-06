@@ -6,7 +6,6 @@ import com.alphawash.entity.Product;
 import com.alphawash.entity.ProductCategory;
 import com.alphawash.entity.ProductImage;
 import com.alphawash.entity.Supplier;
-import com.alphawash.exception.BusinessException;
 import com.alphawash.repository.ProductCategoryRepository;
 import com.alphawash.repository.ProductImageRepository;
 import com.alphawash.repository.ProductRepository;
@@ -14,7 +13,6 @@ import com.alphawash.repository.SupplierRepository;
 import com.alphawash.service.ProductService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,12 +59,6 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public ProductDto create(ProductDto dto) {
-        if (dto == null || dto.getProductName() == null || dto.getProductName().isBlank()) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Tên sản phẩm không được để trống");
-        }
-        if (dto.getSellingPrice() == null) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Giá bán không được để trống");
-        }
         Product entity = new Product();
         entity.setCode(generateCode());
         mapDtoToEntity(dto, entity);
@@ -89,13 +81,10 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public ProductDto update(String code, ProductDto dto) {
-        return repository
-                .findByCode(code)
-                .map(entity -> {
-                    mapDtoToEntity(dto, entity);
-                    return toDto(repository.save(entity));
-                })
-                .orElse(null);
+        return repository.findByCode(code).map(entity -> {
+            mapDtoToEntity(dto, entity);
+            return toDto(repository.save(entity));
+        }).orElse(null);
     }
 
     @Override
@@ -111,8 +100,7 @@ public class ProductServiceImpl implements ProductService {
         if (dto.getBarcode() != null) entity.setBarcode(dto.getBarcode());
         if (dto.getProductName() != null) entity.setProductName(dto.getProductName());
         if (dto.getCategoryCode() != null) {
-            ProductCategory cat =
-                    categoryRepository.findByCode(dto.getCategoryCode()).orElse(null);
+            ProductCategory cat = categoryRepository.findByCode(dto.getCategoryCode()).orElse(null);
             entity.setCategory(cat);
         }
         if (dto.getBrand() != null) entity.setBrand(dto.getBrand());
@@ -140,27 +128,25 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private ProductDto toDto(Product entity) {
-        List<ProductImageDto> images =
-                imageRepository.findByProduct_CodeAndDeleteFlagFalseOrderByDisplayOrderAsc(entity.getCode()).stream()
-                        .map(img -> ProductImageDto.builder()
-                                .id(img.getId())
-                                .imageUrl(img.getImageUrl())
-                                .displayOrder(img.getDisplayOrder())
-                                .isPrimary(img.getIsPrimary())
-                                .build())
-                        .toList();
+        List<ProductImageDto> images = imageRepository
+                .findByProduct_CodeAndDeleteFlagFalseOrderByDisplayOrderAsc(entity.getCode())
+                .stream()
+                .map(img -> ProductImageDto.builder()
+                        .id(img.getId())
+                        .imageUrl(img.getImageUrl())
+                        .displayOrder(img.getDisplayOrder())
+                        .isPrimary(img.getIsPrimary())
+                        .build())
+                .toList();
 
         return ProductDto.builder()
                 .id(entity.getId())
                 .code(entity.getCode())
                 .barcode(entity.getBarcode())
                 .productName(entity.getProductName())
-                .categoryCode(
-                        entity.getCategory() != null ? entity.getCategory().getCode() : null)
-                .categoryName(
-                        entity.getCategory() != null ? entity.getCategory().getCategoryName() : null)
-                .categoryColor(
-                        entity.getCategory() != null ? entity.getCategory().getColor() : null)
+                .categoryCode(entity.getCategory() != null ? entity.getCategory().getCode() : null)
+                .categoryName(entity.getCategory() != null ? entity.getCategory().getCategoryName() : null)
+                .categoryColor(entity.getCategory() != null ? entity.getCategory().getColor() : null)
                 .brand(entity.getBrand())
                 .description(entity.getDescription())
                 .costPrice(entity.getCostPrice())
@@ -172,14 +158,8 @@ public class ProductServiceImpl implements ProductService {
                 .unit(entity.getUnit())
                 .location(entity.getLocation())
                 .trackInventory(entity.getTrackInventory())
-                .supplierCode(
-                        entity.getDefaultSupplier() != null
-                                ? entity.getDefaultSupplier().getCode()
-                                : null)
-                .supplierName(
-                        entity.getDefaultSupplier() != null
-                                ? entity.getDefaultSupplier().getSupplierName()
-                                : null)
+                .supplierCode(entity.getDefaultSupplier() != null ? entity.getDefaultSupplier().getCode() : null)
+                .supplierName(entity.getDefaultSupplier() != null ? entity.getDefaultSupplier().getSupplierName() : null)
                 .supplierSku(entity.getSupplierSku())
                 .isActive(entity.getIsActive())
                 .images(images)

@@ -13,7 +13,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface OrderRepository extends JpaRepository<Order, UUID> {
+public interface OrderRepository extends JpaRepository<Order, Long> {
 
     Page<Order> findByCustomer_IdAndDeleteFlagFalseOrderByDateDesc(UUID customerId, Pageable pageable);
 
@@ -31,12 +31,13 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + ") AND delete_flag = false",
             nativeQuery = true)
     int reassignCustomerByVehicle(
-            @Param("duplicateVehicleId") UUID duplicateVehicleId, @Param("primaryCustomerId") UUID primaryCustomerId);
+            @Param("duplicateVehicleId") UUID duplicateVehicleId,
+            @Param("primaryCustomerId") UUID primaryCustomerId);
 
     @Query(value = "SELECT * FROM get_vehicle_by_order_id(:p_order_id)", nativeQuery = true)
     Optional<Vehicle> findVehicleByOrderId(@Param("p_order_id") UUID orderId);
 
-    Optional<Order> findByIdAndDeleteFlagFalse(UUID id);
+    Optional<Order> findById(UUID id);
 
     @Query(
             value = "SELECT \n"
@@ -89,7 +90,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "    sc.id AS service_catalog_id,              \n"
                     + "    sc.code AS service_catalog_code,          \n"
                     + "    sc.price,                                 \n"
-                    + "    sc.size AS service_catalog_size           \n"
+                    + "    sc.size AS service_catalog_size,          \n"
+                    + "    osd.service_catalog_code AS osd_catalog_code \n"
                     + "\n"
                     + "FROM orders o\n"
                     + "LEFT JOIN customer c ON c.id = o.customer_id\n"
@@ -97,11 +99,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "JOIN vehicle v ON v.id = od.vehicle_id\n"
                     + "JOIN brands b ON b.code = v.brand_code\n"
                     + "JOIN model m ON m.code = v.model_code\n"
-                    + "LEFT JOIN order_service_dtl osd ON osd.order_detail_code = od.code AND osd.delete_flag = false\n"
-                    + "LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code AND sc.delete_flag = false\n"
-                    + "LEFT JOIN service s ON s.code = sc.service_code AND s.delete_flag = false\n"
+                    + "LEFT JOIN order_service_dtl osd ON osd.order_detail_code = od.code\n"
+                    + "LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code\n"
+                    + "LEFT JOIN service s ON s.code = sc.service_code\n"
                     + "\n"
-                    + "WHERE o.delete_flag = false AND od.delete_flag = false\n"
                     + "ORDER BY o.created_at DESC;",
             nativeQuery = true)
     List<Object[]> getAllOrderRaw();
@@ -157,7 +158,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "    sc.id AS service_catalog_id,\n"
                     + "    sc.code AS service_catalog_code,\n"
                     + "    sc.price,\n"
-                    + "    sc.size AS service_catalog_size\n"
+                    + "    sc.size AS service_catalog_size,\n"
+                    + "    osd.service_catalog_code AS osd_catalog_code\n"
                     + "\n"
                     + "FROM orders o\n"
                     + "LEFT JOIN customer c ON c.id = o.customer_id\n"
@@ -165,11 +167,11 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "JOIN vehicle v ON v.id = od.vehicle_id\n"
                     + "JOIN brands b ON b.code = v.brand_code\n"
                     + "JOIN model m ON m.code = v.model_code\n"
-                    + "LEFT JOIN order_service_dtl osd ON osd.order_detail_code = od.code AND osd.delete_flag = false\n"
-                    + "LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code AND sc.delete_flag = false\n"
-                    + "LEFT JOIN service s ON s.code = sc.service_code AND s.delete_flag = false\n"
+                    + "LEFT JOIN order_service_dtl osd ON osd.order_detail_code = od.code\n"
+                    + "LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code\n"
+                    + "LEFT JOIN service s ON s.code = sc.service_code\n"
                     + "\n"
-                    + "WHERE o.code = :code AND o.delete_flag = false AND od.delete_flag = false\n"
+                    + "WHERE o.code = :code\n"
                     + "ORDER BY o.created_at DESC;",
             nativeQuery = true)
     List<Object[]> findFullByCode(@Param("code") String code);
@@ -225,7 +227,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "    sc.id AS service_catalog_id,\n"
                     + "    sc.code AS service_catalog_code,\n"
                     + "    sc.price,\n"
-                    + "    sc.size AS service_catalog_size\n"
+                    + "    sc.size AS service_catalog_size,\n"
+                    + "    osd.service_catalog_code AS osd_catalog_code\n"
                     + "\n"
                     + "FROM orders o\n"
                     + "LEFT JOIN customer c ON c.id = o.customer_id\n"
@@ -233,23 +236,21 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "JOIN vehicle v ON v.id = od.vehicle_id\n"
                     + "JOIN brands b ON b.code = v.brand_code\n"
                     + "JOIN model m ON m.code = v.model_code\n"
-                    + "LEFT JOIN order_service_dtl osd ON osd.order_detail_code = od.code AND osd.delete_flag = false\n"
-                    + "LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code AND sc.delete_flag = false\n"
-                    + "LEFT JOIN service s ON s.code = sc.service_code AND s.delete_flag = false\n"
+                    + "LEFT JOIN order_service_dtl osd ON osd.order_detail_code = od.code\n"
+                    + "LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code\n"
+                    + "LEFT JOIN service s ON s.code = sc.service_code\n"
                     + "\n"
-                    + "WHERE o.id = :id AND o.delete_flag = false AND od.delete_flag = false\n"
+                    + "WHERE o.id = :id\n"
                     + "ORDER BY o.created_at DESC;",
             nativeQuery = true)
     List<Object[]> findFullById(@Param("id") UUID id);
 
     List<Order> findByIdIn(List<UUID> ids);
 
-    @Query(
-            value = "SELECT COUNT(*) FROM orders WHERE DATE(created_at) = :date AND delete_flag = false",
-            nativeQuery = true)
+    @Query(value = "SELECT COUNT(*) FROM orders WHERE DATE(created_at) = :date", nativeQuery = true)
     long countByDate(@Param("date") LocalDate date);
 
-    @Query(value = "SELECT COUNT(*) FROM orders WHERE delete_flag = false", nativeQuery = true)
+    @Query(value = "SELECT COUNT(*) FROM orders", nativeQuery = true)
     long countAllOrdersForPaging();
 
     @Query(
@@ -303,7 +304,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "    sc.id AS service_catalog_id,              \n"
                     + "    sc.code AS service_catalog_code,          \n"
                     + "    sc.price,                                 \n"
-                    + "    sc.size AS service_catalog_size           \n"
+                    + "    sc.size AS service_catalog_size,          \n"
+                    + "    osd.service_catalog_code AS osd_catalog_code \n"
                     + "\n"
                     + "FROM orders o\n"
                     + "LEFT JOIN customer c ON c.id = o.customer_id\n"
@@ -311,14 +313,13 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "JOIN vehicle v ON v.id = od.vehicle_id\n"
                     + "JOIN brands b ON b.code = v.brand_code\n"
                     + "JOIN model m ON m.code = v.model_code\n"
-                    + "LEFT JOIN order_service_dtl osd ON osd.order_detail_code = od.code AND osd.delete_flag = false\n"
-                    + "LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code AND sc.delete_flag = false\n"
-                    + "LEFT JOIN service s ON s.code = sc.service_code AND s.delete_flag = false\n"
+                    + "LEFT JOIN order_service_dtl osd ON osd.order_detail_code = od.code\n"
+                    + "LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code\n"
+                    + "LEFT JOIN service s ON s.code = sc.service_code\n"
                     + "\n"
                     + "WHERE o.code IN (\n"
-                    + "    SELECT code FROM orders WHERE delete_flag = false ORDER BY created_at DESC LIMIT :limit OFFSET :offset\n"
+                    + "    SELECT code FROM orders ORDER BY created_at DESC LIMIT :limit OFFSET :offset\n"
                     + ")\n"
-                    + "  AND o.delete_flag = false AND od.delete_flag = false\n"
                     + "ORDER BY o.created_at DESC",
             nativeQuery = true)
     List<Object[]> getAllOrderRawPaged(@Param("limit") int limit, @Param("offset") int offset);

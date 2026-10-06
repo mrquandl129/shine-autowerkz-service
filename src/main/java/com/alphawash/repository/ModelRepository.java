@@ -11,12 +11,9 @@ public interface ModelRepository extends JpaRepository<Model, Long> {
 
     List<Model> findByBrandCode(String brandCode);
 
-    @Query(
-            value =
-                    """
+    @Query(value = """
     SELECT 'M' || LPAD((COALESCE(MAX(SUBSTRING(code,2)::INT),0)+1)::TEXT,4,'0')
     FROM model
-    """,
-            nativeQuery = true)
+    """, nativeQuery = true)
     String generateModelCode();
 }

@@ -48,9 +48,7 @@ public class SupplierController {
     @PatchMapping(UPDATE_ENDPOINT + "/code/{code}")
     public ResponseEntity<SupplierDto> update(@PathVariable String code, @RequestBody SupplierDto request) {
         SupplierDto updated = service.update(code, request);
-        return updated != null
-                ? ResponseEntity.ok(updated)
-                : ResponseEntity.notFound().build();
+        return updated != null ? ResponseEntity.ok(updated) : ResponseEntity.notFound().build();
     }
 
     @Operation(summary = "Delete a supplier")

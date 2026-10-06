@@ -1,5 +1,5 @@
 @echo off
-title 🚀 Building Shine Autowerkz Server .exe with PS2EXE
+title 🚀 Building AlphaWash .exe with PS2EXE
 
 REM === Get absolute path of script folder ===
 set "SCRIPT_DIR=%~dp0"
@@ -8,7 +8,7 @@ cd /d "%SCRIPT_DIR%.."
 
 REM Define input/output paths
 set "PS_SCRIPT=launch.ps1"
-set "EXE_OUTPUT=shine-autowerkz-server.exe"
+set "EXE_OUTPUT=alpha.exe"
 
 REM --- Set Execution Policy ---
 powershell -Command "Try { Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force } Catch { Write-Host 'ExecutionPolicy already set or failed.' }"

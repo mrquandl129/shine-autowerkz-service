@@ -62,15 +62,7 @@ public class CustomerController {
             @RequestParam(required = false, defaultValue = "lastVisitDate") String sortBy,
             @RequestParam(required = false, defaultValue = "desc") String sortDir) {
         var criteria = new CustomerListRepository.Criteria(
-                search,
-                status,
-                segment,
-                minSpending,
-                maxSpending,
-                vehicleCount,
-                lastVisitFrom,
-                lastVisitTo,
-                sortBy,
+                search, status, segment, minSpending, maxSpending, vehicleCount, lastVisitFrom, lastVisitTo, sortBy,
                 sortDir);
         return ResponseEntity.ok(ApiResponse.success(customerService.list(criteria, page, size)));
     }
@@ -155,15 +147,7 @@ public class CustomerController {
             @RequestParam(required = false) String sortDir,
             @RequestParam(required = false) List<UUID> ids) {
         var criteria = new CustomerListRepository.Criteria(
-                search,
-                status,
-                segment,
-                minSpending,
-                maxSpending,
-                vehicleCount,
-                lastVisitFrom,
-                lastVisitTo,
-                sortBy,
+                search, status, segment, minSpending, maxSpending, vehicleCount, lastVisitFrom, lastVisitTo, sortBy,
                 sortDir);
         byte[] csv = customerService.exportCsv(criteria, ids);
         return ResponseEntity.ok()
@@ -176,6 +160,7 @@ public class CustomerController {
     @GetMapping("/by-phone-or-plate")
     public ResponseEntity<ApiResponse<List<CustomerVehicleResponse>>> findCustomerVehicleByPhone(
             @RequestParam String phone) {
-        return ResponseEntity.ok(ApiResponse.success(customerService.findCustomerVehicleByPhoneOrLicensePlate(phone)));
+        return ResponseEntity.ok(
+                ApiResponse.success(customerService.findCustomerVehicleByPhoneOrLicensePlate(phone)));
     }
 }

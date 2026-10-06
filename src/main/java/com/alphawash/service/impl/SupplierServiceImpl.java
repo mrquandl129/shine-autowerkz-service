@@ -52,19 +52,16 @@ public class SupplierServiceImpl implements SupplierService {
     @Override
     @Transactional
     public SupplierDto update(String code, SupplierDto dto) {
-        return repository
-                .findByCode(code)
-                .map(entity -> {
-                    if (dto.getSupplierName() != null) entity.setSupplierName(dto.getSupplierName());
-                    if (dto.getPhone() != null) entity.setPhone(dto.getPhone());
-                    if (dto.getEmail() != null) entity.setEmail(dto.getEmail());
-                    if (dto.getAddress() != null) entity.setAddress(dto.getAddress());
-                    if (dto.getTaxId() != null) entity.setTaxId(dto.getTaxId());
-                    if (dto.getNotes() != null) entity.setNotes(dto.getNotes());
-                    if (dto.getIsActive() != null) entity.setIsActive(dto.getIsActive());
-                    return toDto(repository.save(entity));
-                })
-                .orElse(null);
+        return repository.findByCode(code).map(entity -> {
+            if (dto.getSupplierName() != null) entity.setSupplierName(dto.getSupplierName());
+            if (dto.getPhone() != null) entity.setPhone(dto.getPhone());
+            if (dto.getEmail() != null) entity.setEmail(dto.getEmail());
+            if (dto.getAddress() != null) entity.setAddress(dto.getAddress());
+            if (dto.getTaxId() != null) entity.setTaxId(dto.getTaxId());
+            if (dto.getNotes() != null) entity.setNotes(dto.getNotes());
+            if (dto.getIsActive() != null) entity.setIsActive(dto.getIsActive());
+            return toDto(repository.save(entity));
+        }).orElse(null);
     }
 
     @Override

@@ -26,14 +26,16 @@ public class CatalogServiceImpl implements CatalogService {
         List<ServiceItem> items;
         if (activeOnly) {
             if (category != null) {
-                items = serviceItemRepository.findByCategoryAndActiveTrueAndDeleteFlagFalseOrderBySortOrderAsc(
-                        category);
+                items = serviceItemRepository
+                        .findByCategoryAndActiveTrueAndDeleteFlagFalseOrderBySortOrderAsc(category);
             } else {
-                items = serviceItemRepository.findByActiveTrueAndDeleteFlagFalseOrderByCategoryAscSortOrderAsc();
+                items = serviceItemRepository
+                        .findByActiveTrueAndDeleteFlagFalseOrderByCategoryAscSortOrderAsc();
             }
         } else {
             if (category != null) {
-                items = serviceItemRepository.findByCategoryAndDeleteFlagFalseOrderBySortOrderAsc(category);
+                items = serviceItemRepository
+                        .findByCategoryAndDeleteFlagFalseOrderBySortOrderAsc(category);
             } else {
                 items = serviceItemRepository.findByDeleteFlagFalseOrderByCategoryAscSortOrderAsc();
             }
@@ -101,11 +103,11 @@ public class CatalogServiceImpl implements CatalogService {
     @Override
     @Transactional
     public int backfillCategoryCode() {
-        List<ServiceItem> needsBackfill =
-                serviceItemRepository.findByDeleteFlagFalseOrderByCategoryAscSortOrderAsc().stream()
-                        .filter(s -> s.getCategoryCode() == null
-                                || s.getCategoryCode().isBlank())
-                        .toList();
+        List<ServiceItem> needsBackfill = serviceItemRepository
+                .findByDeleteFlagFalseOrderByCategoryAscSortOrderAsc()
+                .stream()
+                .filter(s -> s.getCategoryCode() == null || s.getCategoryCode().isBlank())
+                .toList();
 
         for (ServiceItem item : needsBackfill) {
             // Use the stored enum name as the category code so toResponse stays consistent

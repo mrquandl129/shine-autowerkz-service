@@ -20,8 +20,7 @@ public class DashboardRepository {
     private EntityManager em;
 
     public List<DailyRevenue> getRevenueByDay(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT DATE(o.date) as d,
                    COALESCE(SUM(o.total_price), 0) as revenue,
                    COALESCE(SUM(
@@ -45,20 +44,18 @@ public class DashboardRepository {
                 .setParameter("p_end_date", end)
                 .getResultList();
 
-        return results.stream()
-                .map(t -> DailyRevenue.builder()
-                        .date(t.get("d").toString())
-                        .revenue(toBigDecimal(t.get("revenue")))
-                        .cost(toBigDecimal(t.get("product_cost")))
-                        .profit(toBigDecimal(t.get("revenue")).subtract(toBigDecimal(t.get("product_cost"))))
-                        .invoiceCount(toInt(t.get("invoice_count")))
-                        .build())
-                .toList();
+        return results.stream().map(t -> DailyRevenue.builder()
+                .date(t.get("d").toString())
+                .revenue(toBigDecimal(t.get("revenue")))
+                .cost(toBigDecimal(t.get("product_cost")))
+                .profit(toBigDecimal(t.get("revenue")).subtract(toBigDecimal(t.get("product_cost"))))
+                .invoiceCount(toInt(t.get("invoice_count")))
+                .build()
+        ).toList();
     }
 
     public List<MonthlyRevenue> getRevenueByMonth(int months) {
-        String sql =
-                """
+        String sql = """
             SELECT TO_CHAR(DATE(o.date), 'YYYY-MM') as m,
                    COALESCE(SUM(o.total_price), 0) as revenue,
                    0 as cost
@@ -68,25 +65,22 @@ public class DashboardRepository {
               AND UPPER(COALESCE(o.payment_status, '')) = 'DONE'
             GROUP BY TO_CHAR(DATE(o.date), 'YYYY-MM')
             ORDER BY m
-            """
-                        .formatted(months);
+            """.formatted(months);
 
         @SuppressWarnings("unchecked")
         List<Tuple> results = em.createNativeQuery(sql, Tuple.class).getResultList();
 
-        return results.stream()
-                .map(t -> MonthlyRevenue.builder()
-                        .month(t.get("m").toString())
-                        .revenue(toBigDecimal(t.get("revenue")))
-                        .cost(BigDecimal.ZERO)
-                        .profit(toBigDecimal(t.get("revenue")))
-                        .build())
-                .toList();
+        return results.stream().map(t -> MonthlyRevenue.builder()
+                .month(t.get("m").toString())
+                .revenue(toBigDecimal(t.get("revenue")))
+                .cost(BigDecimal.ZERO)
+                .profit(toBigDecimal(t.get("revenue")))
+                .build()
+        ).toList();
     }
 
     public List<CategoryRevenue> getRevenueByCategory(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COALESCE(st.service_type_name, 'Khác') as category,
                    COALESCE(SUM(sc.price * osd.quantity), 0) as revenue,
                    COUNT(*) as cnt
@@ -109,18 +103,16 @@ public class DashboardRepository {
                 .setParameter("p_end_date", end)
                 .getResultList();
 
-        return results.stream()
-                .map(t -> CategoryRevenue.builder()
-                        .category(t.get("category").toString())
-                        .revenue(toBigDecimal(t.get("revenue")))
-                        .count(toInt(t.get("cnt")))
-                        .build())
-                .toList();
+        return results.stream().map(t -> CategoryRevenue.builder()
+                .category(t.get("category").toString())
+                .revenue(toBigDecimal(t.get("revenue")))
+                .count(toInt(t.get("cnt")))
+                .build()
+        ).toList();
     }
 
     public List<PaymentMethodRevenue> getRevenueByPaymentMethod(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COALESCE(o.payment_type, 'Chưa xác định') as method,
                    COALESCE(SUM(o.total_price), 0) as amount,
                    COUNT(*) as cnt
@@ -138,18 +130,16 @@ public class DashboardRepository {
                 .setParameter("p_end_date", end)
                 .getResultList();
 
-        return results.stream()
-                .map(t -> PaymentMethodRevenue.builder()
-                        .method(t.get("method").toString())
-                        .amount(toBigDecimal(t.get("amount")))
-                        .count(toInt(t.get("cnt")))
-                        .build())
-                .toList();
+        return results.stream().map(t -> PaymentMethodRevenue.builder()
+                .method(t.get("method").toString())
+                .amount(toBigDecimal(t.get("amount")))
+                .count(toInt(t.get("cnt")))
+                .build()
+        ).toList();
     }
 
     public List<EmployeeRevenue> getRevenueByEmployee(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT e.name as employee_name,
                    COALESCE(SUM(o.total_price / GREATEST(array_length(string_to_array(od.employee_id, ','), 1), 1)), 0) as revenue,
                    COUNT(DISTINCT o.id) as invoice_count
@@ -171,18 +161,16 @@ public class DashboardRepository {
                 .setParameter("p_end_date", end)
                 .getResultList();
 
-        return results.stream()
-                .map(t -> EmployeeRevenue.builder()
-                        .employeeName(t.get("employee_name").toString())
-                        .revenue(toBigDecimal(t.get("revenue")))
-                        .invoiceCount(toInt(t.get("invoice_count")))
-                        .build())
-                .toList();
+        return results.stream().map(t -> EmployeeRevenue.builder()
+                .employeeName(t.get("employee_name").toString())
+                .revenue(toBigDecimal(t.get("revenue")))
+                .invoiceCount(toInt(t.get("invoice_count")))
+                .build()
+        ).toList();
     }
 
     public BigDecimal getTotalRevenue(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COALESCE(SUM(o.total_price), 0) as total
             FROM orders o
             WHERE o.delete_flag = false
@@ -199,8 +187,7 @@ public class DashboardRepository {
     }
 
     public BigDecimal getServiceRevenue(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COALESCE(SUM(
                 CASE WHEN osd.adjusted_price_flag = true THEN osd.adjusted_price * osd.quantity
                      ELSE sc.price * osd.quantity END
@@ -223,8 +210,7 @@ public class DashboardRepository {
     }
 
     public BigDecimal getProductRevenue(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COALESCE(SUM(
                 CASE WHEN opd.adjusted_price_flag = true THEN opd.adjusted_price * opd.quantity
                      ELSE opd.unit_price * opd.quantity END
@@ -246,8 +232,7 @@ public class DashboardRepository {
     }
 
     public BigDecimal getProductCost(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COALESCE(SUM(p.cost_price * opd.quantity), 0) as total
             FROM orders o
             JOIN order_detail od ON od.order_code = o.code
@@ -267,8 +252,7 @@ public class DashboardRepository {
     }
 
     public BigDecimal getTipTotal(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COALESCE(SUM(o.tip), 0) as total
             FROM orders o
             WHERE o.delete_flag = false
@@ -285,8 +269,7 @@ public class DashboardRepository {
     }
 
     public int getInvoiceCount(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COUNT(DISTINCT o.id) as cnt
             FROM orders o
             WHERE o.delete_flag = false
@@ -303,8 +286,7 @@ public class DashboardRepository {
     }
 
     public int getVehicleCount(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COUNT(DISTINCT od.vehicle_id) as cnt
             FROM orders o
             JOIN order_detail od ON od.order_code = o.code
@@ -323,8 +305,7 @@ public class DashboardRepository {
     }
 
     public List<BigDecimal> getRevenueSparkline(int days) {
-        String sql =
-                """
+        String sql = """
             WITH dates AS (
                 SELECT generate_series(
                     CURRENT_DATE - INTERVAL '%d days',
@@ -340,8 +321,7 @@ public class DashboardRepository {
                 AND UPPER(COALESCE(o.payment_status, '')) = 'DONE'
             GROUP BY dates.d
             ORDER BY dates.d
-            """
-                        .formatted(days - 1);
+            """.formatted(days - 1);
 
         @SuppressWarnings("unchecked")
         List<Tuple> results = em.createNativeQuery(sql, Tuple.class).getResultList();
@@ -350,8 +330,7 @@ public class DashboardRepository {
     }
 
     public List<ServiceStat> getTopServicesByCount(LocalDate start, LocalDate end, int limit) {
-        String sql =
-                """
+        String sql = """
             SELECT s.service_name, s.code,
                    COUNT(*) as cnt,
                    COALESCE(SUM(
@@ -378,27 +357,21 @@ public class DashboardRepository {
                 .setParameter("limit", limit)
                 .getResultList();
 
-        return results.stream()
-                .map(t -> {
-                    int cnt = toInt(t.get("cnt"));
-                    BigDecimal rev = toBigDecimal(t.get("revenue"));
-                    return ServiceStat.builder()
-                            .serviceName(t.get("service_name").toString())
-                            .serviceCode(t.get("code").toString())
-                            .count(cnt)
-                            .revenue(rev)
-                            .avgPrice(
-                                    cnt > 0
-                                            ? rev.divide(BigDecimal.valueOf(cnt), 0, RoundingMode.HALF_UP)
-                                            : BigDecimal.ZERO)
-                            .build();
-                })
-                .toList();
+        return results.stream().map(t -> {
+            int cnt = toInt(t.get("cnt"));
+            BigDecimal rev = toBigDecimal(t.get("revenue"));
+            return ServiceStat.builder()
+                    .serviceName(t.get("service_name").toString())
+                    .serviceCode(t.get("code").toString())
+                    .count(cnt)
+                    .revenue(rev)
+                    .avgPrice(cnt > 0 ? rev.divide(BigDecimal.valueOf(cnt), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO)
+                    .build();
+        }).toList();
     }
 
     public List<ServiceStat> getTopServicesByRevenue(LocalDate start, LocalDate end, int limit) {
-        String sql =
-                """
+        String sql = """
             SELECT s.service_name, s.code,
                    COUNT(*) as cnt,
                    COALESCE(SUM(
@@ -425,27 +398,21 @@ public class DashboardRepository {
                 .setParameter("limit", limit)
                 .getResultList();
 
-        return results.stream()
-                .map(t -> {
-                    int cnt = toInt(t.get("cnt"));
-                    BigDecimal rev = toBigDecimal(t.get("revenue"));
-                    return ServiceStat.builder()
-                            .serviceName(t.get("service_name").toString())
-                            .serviceCode(t.get("code").toString())
-                            .count(cnt)
-                            .revenue(rev)
-                            .avgPrice(
-                                    cnt > 0
-                                            ? rev.divide(BigDecimal.valueOf(cnt), 0, RoundingMode.HALF_UP)
-                                            : BigDecimal.ZERO)
-                            .build();
-                })
-                .toList();
+        return results.stream().map(t -> {
+            int cnt = toInt(t.get("cnt"));
+            BigDecimal rev = toBigDecimal(t.get("revenue"));
+            return ServiceStat.builder()
+                    .serviceName(t.get("service_name").toString())
+                    .serviceCode(t.get("code").toString())
+                    .count(cnt)
+                    .revenue(rev)
+                    .avgPrice(cnt > 0 ? rev.divide(BigDecimal.valueOf(cnt), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO)
+                    .build();
+        }).toList();
     }
 
     public double getProductAttachRate(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT
                 COUNT(DISTINCT o.id) as total_orders,
                 COUNT(DISTINCT CASE WHEN opd.id IS NOT NULL THEN o.id END) as orders_with_products
@@ -468,8 +435,7 @@ public class DashboardRepository {
     }
 
     public int getNewCustomerCount(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COUNT(DISTINCT c.id) as cnt
             FROM customer c
             WHERE c.delete_flag = false
@@ -485,8 +451,7 @@ public class DashboardRepository {
     }
 
     public int getReturningCustomerCount(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COUNT(DISTINCT o.customer_id) as cnt
             FROM orders o
             WHERE o.delete_flag = false
@@ -509,8 +474,7 @@ public class DashboardRepository {
     }
 
     public int getTotalActiveCustomers(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COUNT(DISTINCT o.customer_id) as cnt
             FROM orders o
             WHERE o.delete_flag = false
@@ -528,8 +492,7 @@ public class DashboardRepository {
     }
 
     public BigDecimal getAvgCustomerSpending(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COALESCE(AVG(customer_total), 0) as avg_spend
             FROM (
                 SELECT o.customer_id, SUM(o.total_price) as customer_total
@@ -551,8 +514,7 @@ public class DashboardRepository {
     }
 
     public List<VipCustomer> getTopCustomers(LocalDate start, LocalDate end, int limit) {
-        String sql =
-                """
+        String sql = """
             SELECT c.customer_name, c.phone,
                    SUM(o.total_price) as total_spent,
                    COUNT(DISTINCT o.id) as visit_count,
@@ -574,20 +536,18 @@ public class DashboardRepository {
                 .setParameter("limit", limit)
                 .getResultList();
 
-        return results.stream()
-                .map(t -> VipCustomer.builder()
-                        .customerName(safeString(t.get("customer_name")))
-                        .phone(safeString(t.get("phone")))
-                        .totalSpent(toBigDecimal(t.get("total_spent")))
-                        .visitCount(toInt(t.get("visit_count")))
-                        .lastVisit(safeString(t.get("last_visit")))
-                        .build())
-                .toList();
+        return results.stream().map(t -> VipCustomer.builder()
+                .customerName(safeString(t.get("customer_name")))
+                .phone(safeString(t.get("phone")))
+                .totalSpent(toBigDecimal(t.get("total_spent")))
+                .visitCount(toInt(t.get("visit_count")))
+                .lastVisit(safeString(t.get("last_visit")))
+                .build()
+        ).toList();
     }
 
     public double getAvgVisitFrequency(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT COALESCE(AVG(visit_count), 0) as avg_freq
             FROM (
                 SELECT o.customer_id, COUNT(DISTINCT o.id) as visit_count
@@ -609,8 +569,7 @@ public class DashboardRepository {
     }
 
     public List<EmployeePerformance> getEmployeePerformance(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             SELECT e.id as emp_id, e.name as employee_name,
                    COALESCE(SUM(o.total_price / GREATEST(array_length(string_to_array(od.employee_id, ','), 1), 1)), 0) as revenue,
                    COUNT(DISTINCT o.id) as invoice_count,
@@ -644,24 +603,19 @@ public class DashboardRepository {
                 .setParameter("p_end_date", end)
                 .getResultList();
 
-        return results.stream()
-                .map(t -> {
-                    BigDecimal rev = toBigDecimal(t.get("revenue"));
-                    int invoices = toInt(t.get("invoice_count"));
-                    return EmployeePerformance.builder()
-                            .employeeId(toLong(t.get("emp_id")))
-                            .employeeName(t.get("employee_name").toString())
-                            .revenue(rev)
-                            .invoiceCount(invoices)
-                            .avgInvoice(
-                                    invoices > 0
-                                            ? rev.divide(BigDecimal.valueOf(invoices), 0, RoundingMode.HALF_UP)
-                                            : BigDecimal.ZERO)
-                            .servicesSold(toInt(t.get("services_sold")))
-                            .productsSold(toInt(t.get("products_sold")))
-                            .build();
-                })
-                .toList();
+        return results.stream().map(t -> {
+            BigDecimal rev = toBigDecimal(t.get("revenue"));
+            int invoices = toInt(t.get("invoice_count"));
+            return EmployeePerformance.builder()
+                    .employeeId(toLong(t.get("emp_id")))
+                    .employeeName(t.get("employee_name").toString())
+                    .revenue(rev)
+                    .invoiceCount(invoices)
+                    .avgInvoice(invoices > 0 ? rev.divide(BigDecimal.valueOf(invoices), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO)
+                    .servicesSold(toInt(t.get("services_sold")))
+                    .productsSold(toInt(t.get("products_sold")))
+                    .build();
+        }).toList();
     }
 
     public WorkshopOperations getWorkshopOperations() {
@@ -669,8 +623,7 @@ public class DashboardRepository {
         LocalDateTime startOfDay = today.atStartOfDay();
         LocalDateTime endOfDay = today.atTime(LocalTime.MAX);
 
-        String sql =
-                """
+        String sql = """
             SELECT
                 (SELECT COUNT(DISTINCT o1.id) FROM orders o1
                  WHERE o1.delete_flag = false AND DATE(o1.date) = :today
@@ -702,8 +655,7 @@ public class DashboardRepository {
     }
 
     public BigDecimal getOutstandingPayments() {
-        String sql =
-                """
+        String sql = """
             SELECT COALESCE(SUM(o.total_price), 0) as total
             FROM orders o
             WHERE o.delete_flag = false
@@ -715,8 +667,7 @@ public class DashboardRepository {
     }
 
     public int getOutstandingCount() {
-        String sql =
-                """
+        String sql = """
             SELECT COUNT(*) as cnt
             FROM orders o
             WHERE o.delete_flag = false
@@ -728,8 +679,7 @@ public class DashboardRepository {
     }
 
     public BigDecimal getInventoryValue() {
-        String sql =
-                """
+        String sql = """
             SELECT COALESCE(SUM(p.cost_price * p.current_stock), 0) as total
             FROM product p
             WHERE p.delete_flag = false AND p.is_active = true AND p.track_inventory = true
@@ -740,8 +690,7 @@ public class DashboardRepository {
     }
 
     public int getLowStockCount() {
-        String sql =
-                """
+        String sql = """
             SELECT COUNT(*) as cnt
             FROM product p
             WHERE p.delete_flag = false AND p.is_active = true AND p.track_inventory = true
@@ -753,8 +702,7 @@ public class DashboardRepository {
     }
 
     public int getOutOfStockCount() {
-        String sql =
-                """
+        String sql = """
             SELECT COUNT(*) as cnt
             FROM product p
             WHERE p.delete_flag = false AND p.is_active = true AND p.track_inventory = true
@@ -766,8 +714,7 @@ public class DashboardRepository {
     }
 
     public List<DailyCashFlow> getDailyCashFlow(LocalDate start, LocalDate end) {
-        String sql =
-                """
+        String sql = """
             WITH dates AS (
                 SELECT generate_series(CAST(:p_start_date AS date), CAST(:p_end_date AS date), CAST('1 day' AS interval))::date as d
             )
@@ -786,81 +733,67 @@ public class DashboardRepository {
                 .setParameter("p_end_date", end)
                 .getResultList();
 
-        return results.stream()
-                .map(t -> {
-                    BigDecimal inflow = toBigDecimal(t.get("inflow"));
-                    BigDecimal outflow = toBigDecimal(t.get("outflow"));
-                    return DailyCashFlow.builder()
-                            .date(t.get("dt").toString())
-                            .inflow(inflow)
-                            .outflow(outflow)
-                            .net(inflow.subtract(outflow))
-                            .build();
-                })
-                .toList();
+        return results.stream().map(t -> {
+            BigDecimal inflow = toBigDecimal(t.get("inflow"));
+            BigDecimal outflow = toBigDecimal(t.get("outflow"));
+            return DailyCashFlow.builder()
+                    .date(t.get("dt").toString())
+                    .inflow(inflow)
+                    .outflow(outflow)
+                    .net(inflow.subtract(outflow))
+                    .build();
+        }).toList();
     }
 
     public List<Alert> getAlerts() {
         List<Alert> alerts = new ArrayList<>();
 
         // Low stock products
-        String lowStockSql =
-                """
+        String lowStockSql = """
             SELECT COUNT(*) as cnt FROM product p
             WHERE p.delete_flag = false AND p.is_active = true AND p.track_inventory = true
               AND p.current_stock <= p.min_stock AND p.current_stock > 0
             """;
-        int lowStock =
-                toInt(((Tuple) em.createNativeQuery(lowStockSql, Tuple.class).getSingleResult()).get("cnt"));
+        int lowStock = toInt(((Tuple) em.createNativeQuery(lowStockSql, Tuple.class).getSingleResult()).get("cnt"));
         if (lowStock > 0) {
             alerts.add(Alert.builder()
-                    .type("LOW_STOCK")
-                    .severity("warning")
+                    .type("LOW_STOCK").severity("warning")
                     .title("Sản phẩm sắp hết hàng")
                     .message(lowStock + " sản phẩm cần nhập thêm")
-                    .count(lowStock)
-                    .build());
+                    .count(lowStock).build());
         }
 
         // Out of stock
-        String outOfStockSql =
-                """
+        String outOfStockSql = """
             SELECT COUNT(*) as cnt FROM product p
             WHERE p.delete_flag = false AND p.is_active = true AND p.track_inventory = true
               AND p.current_stock <= 0
             """;
-        int outOfStock =
-                toInt(((Tuple) em.createNativeQuery(outOfStockSql, Tuple.class).getSingleResult()).get("cnt"));
+        int outOfStock = toInt(((Tuple) em.createNativeQuery(outOfStockSql, Tuple.class).getSingleResult()).get("cnt"));
         if (outOfStock > 0) {
             alerts.add(Alert.builder()
-                    .type("OUT_OF_STOCK")
-                    .severity("critical")
+                    .type("OUT_OF_STOCK").severity("critical")
                     .title("Sản phẩm hết hàng")
                     .message(outOfStock + " sản phẩm đã hết hàng")
-                    .count(outOfStock)
-                    .build());
+                    .count(outOfStock).build());
         }
 
         // Outstanding payments
-        String outstandingSql =
-                """
+        String outstandingSql = """
             SELECT COUNT(*) as cnt, COALESCE(SUM(o.total_price), 0) as total
             FROM orders o
             WHERE o.delete_flag = false
               AND UPPER(COALESCE(o.payment_status, '')) NOT IN ('DONE', 'CANCELLED')
               AND o.date < NOW() - INTERVAL '1 day'
             """;
-        Tuple outstanding =
-                (Tuple) em.createNativeQuery(outstandingSql, Tuple.class).getSingleResult();
+        Tuple outstanding = (Tuple) em.createNativeQuery(outstandingSql, Tuple.class).getSingleResult();
         int outstandingCnt = toInt(outstanding.get("cnt"));
         if (outstandingCnt > 0) {
             alerts.add(Alert.builder()
-                    .type("OVERDUE_PAYMENT")
-                    .severity("warning")
+                    .type("OVERDUE_PAYMENT").severity("warning")
                     .title("Thanh toán quá hạn")
                     .message(outstandingCnt + " đơn hàng chưa thanh toán")
-                    .count(outstandingCnt)
-                    .build());
+                    .count(outstandingCnt).build());
         }
 
         return alerts;
@@ -870,41 +803,25 @@ public class DashboardRepository {
         if (val == null) return BigDecimal.ZERO;
         if (val instanceof BigDecimal bd) return bd;
         if (val instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
-        try {
-            return new BigDecimal(val.toString());
-        } catch (Exception e) {
-            return BigDecimal.ZERO;
-        }
+        try { return new BigDecimal(val.toString()); } catch (Exception e) { return BigDecimal.ZERO; }
     }
 
     private int toInt(Object val) {
         if (val == null) return 0;
         if (val instanceof Number n) return n.intValue();
-        try {
-            return Integer.parseInt(val.toString());
-        } catch (Exception e) {
-            return 0;
-        }
+        try { return Integer.parseInt(val.toString()); } catch (Exception e) { return 0; }
     }
 
     private long toLong(Object val) {
         if (val == null) return 0L;
         if (val instanceof Number n) return n.longValue();
-        try {
-            return Long.parseLong(val.toString());
-        } catch (Exception e) {
-            return 0L;
-        }
+        try { return Long.parseLong(val.toString()); } catch (Exception e) { return 0L; }
     }
 
     private double toDouble(Object val) {
         if (val == null) return 0.0;
         if (val instanceof Number n) return n.doubleValue();
-        try {
-            return Double.parseDouble(val.toString());
-        } catch (Exception e) {
-            return 0.0;
-        }
+        try { return Double.parseDouble(val.toString()); } catch (Exception e) { return 0.0; }
     }
 
     private String safeString(Object val) {

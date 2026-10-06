@@ -7,6 +7,7 @@ import com.alphawash.request.InventoryAdjustRequest;
 import com.alphawash.service.InventoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -46,7 +47,8 @@ public class InventoryController {
                 "totalProducts", service.getTotalProducts(),
                 "lowStockCount", service.getLowStockCount(),
                 "outOfStockCount", service.getOutOfStockCount(),
-                "totalInventoryValue", service.getTotalInventoryValue());
+                "totalInventoryValue", service.getTotalInventoryValue()
+        );
         return ResponseEntity.ok(stats);
     }
 }

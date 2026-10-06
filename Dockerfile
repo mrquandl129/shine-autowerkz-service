@@ -12,10 +12,6 @@ RUN ./gradlew dependencies --no-daemon || true
 
 # Copy full source code
 COPY . .
-
-# COPY . . can overwrite the executable bit from the host filesystem.
-RUN chmod +x ./gradlew
-
 # Build jar file
 RUN ./gradlew bootJar --no-daemon -x test
 
@@ -23,10 +19,21 @@ RUN ./gradlew bootJar --no-daemon -x test
 FROM eclipse-temurin:17-jre-alpine
 
 ENV TZ=Asia/Ho_Chi_Minh
+ENV SPRING_PROFILES_ACTIVE=prod
 
-# Copy the built jar file
+RUN apk add --no-cache postgresql-client && \
+    apk add --no-cache bash && \
+    apk add --no-cache dos2unix
+
+# Copy the built jar file and healthcheck script
 WORKDIR /app
 COPY --from=builder /app/build/libs/*.jar app.jar
+COPY script/data-healthcheck.sh /data-healthcheck.sh
+
+RUN dos2unix /data-healthcheck.sh && \
+    chmod +x /data-healthcheck.sh
 
 EXPOSE 8080
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+# Khong chay healthcheck vi tren Railway khong co container db noi bo
+# Neon PostgreSQL luon san sang, khong can cho
+ENTRYPOINT ["/bin/bash", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

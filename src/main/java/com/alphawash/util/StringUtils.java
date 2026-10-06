@@ -7,7 +7,7 @@ import java.util.function.Function;
 
 public class StringUtils {
     public static boolean isNullOrBlank(String str) {
-        return str == null || str.isBlank();
+        return str == null || str.isEmpty();
     }
 
     public static boolean isNotNullOrBlank(String str) {
@@ -26,6 +26,7 @@ public class StringUtils {
     }
 
     public static boolean isUUIDNullOrBlank(UUID id) {
-        return id == null;
+        String idStr = id.toString();
+        return idStr == null || idStr.isBlank();
     }
 }

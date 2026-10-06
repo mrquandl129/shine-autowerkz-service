@@ -7,6 +7,7 @@ import com.alphawash.service.DashboardService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,9 +65,7 @@ public class DashboardServiceImpl implements DashboardService {
                 ? periodProfit.multiply(BigDecimal.valueOf(100)).divide(periodRevenue, 1, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO;
         BigDecimal compareProfitMargin = comparePeriodRevenue.compareTo(BigDecimal.ZERO) > 0
-                ? comparePeriodProfit
-                        .multiply(BigDecimal.valueOf(100))
-                        .divide(comparePeriodRevenue, 1, RoundingMode.HALF_UP)
+                ? comparePeriodProfit.multiply(BigDecimal.valueOf(100)).divide(comparePeriodRevenue, 1, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO;
 
         return KpiSummary.builder()
@@ -127,23 +126,20 @@ public class DashboardServiceImpl implements DashboardService {
         var categoryDist = dashboardRepository.getRevenueByCategory(start, end);
         double attachRate = dashboardRepository.getProductAttachRate(start, end);
 
-        BigDecimal totalCatRevenue =
-                categoryDist.stream().map(CategoryRevenue::getRevenue).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalCatRevenue = categoryDist.stream()
+                .map(CategoryRevenue::getRevenue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        var distribution = categoryDist.stream()
-                .map(c -> CategoryDistribution.builder()
-                        .category(c.getCategory())
-                        .count(c.getCount())
-                        .revenue(c.getRevenue())
-                        .percentage(
-                                totalCatRevenue.compareTo(BigDecimal.ZERO) > 0
-                                        ? c.getRevenue()
-                                                .multiply(BigDecimal.valueOf(100))
-                                                .divide(totalCatRevenue, 1, RoundingMode.HALF_UP)
-                                                .doubleValue()
-                                        : 0)
-                        .build())
-                .toList();
+        var distribution = categoryDist.stream().map(c -> CategoryDistribution.builder()
+                .category(c.getCategory())
+                .count(c.getCount())
+                .revenue(c.getRevenue())
+                .percentage(totalCatRevenue.compareTo(BigDecimal.ZERO) > 0
+                        ? c.getRevenue().multiply(BigDecimal.valueOf(100))
+                            .divide(totalCatRevenue, 1, RoundingMode.HALF_UP).doubleValue()
+                        : 0)
+                .build()
+        ).toList();
 
         return ServicePerformance.builder()
                 .topByCount(topByCount)
@@ -164,7 +160,8 @@ public class DashboardServiceImpl implements DashboardService {
                 .returningCustomers(returning)
                 .retentionRate(retentionRate)
                 .avgSpending(dashboardRepository.getAvgCustomerSpending(start, end))
-                .avgLifetimeValue(dashboardRepository.getAvgCustomerSpending(LocalDate.of(2020, 1, 1), end))
+                .avgLifetimeValue(dashboardRepository.getAvgCustomerSpending(
+                        LocalDate.of(2020, 1, 1), end))
                 .topCustomers(dashboardRepository.getTopCustomers(start, end, 10))
                 .avgVisitFrequency(dashboardRepository.getAvgVisitFrequency(start, end))
                 .totalCustomers(totalActive)
@@ -206,9 +203,7 @@ public class DashboardServiceImpl implements DashboardService {
 
     private GoalProgress buildGoal(BigDecimal target, BigDecimal current, int daysLeft) {
         double pct = target.compareTo(BigDecimal.ZERO) > 0
-                ? current.multiply(BigDecimal.valueOf(100))
-                        .divide(target, 1, RoundingMode.HALF_UP)
-                        .doubleValue()
+                ? current.multiply(BigDecimal.valueOf(100)).divide(target, 1, RoundingMode.HALF_UP).doubleValue()
                 : 0;
         BigDecimal remaining = target.subtract(current).max(BigDecimal.ZERO);
 

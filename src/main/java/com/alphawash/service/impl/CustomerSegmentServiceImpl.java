@@ -9,6 +9,7 @@ import com.alphawash.repository.CustomerSegmentMembershipRepository;
 import com.alphawash.repository.CustomerSegmentRepository;
 import com.alphawash.request.CustomerSegmentRequest;
 import com.alphawash.service.CustomerSegmentService;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -34,9 +35,7 @@ public class CustomerSegmentServiceImpl implements CustomerSegmentService {
     @Override
     public List<CustomerSegmentDto> getAllSegments() {
         var segments = segmentRepo.findByDeleteFlagFalseOrderByDisplayOrderAsc();
-        return segments.stream()
-                .map(s -> toDto(s, membershipRepo.countBySegmentCode(s.getCode())))
-                .toList();
+        return segments.stream().map(s -> toDto(s, membershipRepo.countBySegmentCode(s.getCode()))).toList();
     }
 
     @Override
@@ -68,8 +67,7 @@ public class CustomerSegmentServiceImpl implements CustomerSegmentService {
     @Override
     @Transactional
     public CustomerSegmentDto updateSegment(Long id, CustomerSegmentRequest request) {
-        var segment = segmentRepo
-                .findById(id)
+        var segment = segmentRepo.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Segment not found"));
 
         if (request.segmentName() != null) segment.setSegmentName(request.segmentName());
@@ -89,8 +87,7 @@ public class CustomerSegmentServiceImpl implements CustomerSegmentService {
     @Override
     @Transactional
     public void deleteSegment(Long id) {
-        var segment = segmentRepo
-                .findById(id)
+        var segment = segmentRepo.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Segment not found"));
         segment.setDeleteFlag(true);
         segmentRepo.save(segment);
@@ -146,8 +143,9 @@ public class CustomerSegmentServiceImpl implements CustomerSegmentService {
         boolean useAnd = !"OR".equalsIgnoreCase(request.logicOperator());
         var allMetrics = metricsRepo.computeAllCustomerMetrics();
 
-        var matched =
-                allMetrics.stream().filter(m -> evaluateRules(m, rules, useAnd)).toList();
+        var matched = allMetrics.stream()
+                .filter(m -> evaluateRules(m, rules, useAnd))
+                .toList();
 
         var preview = matched.stream()
                 .sorted(Comparator.comparing(CustomerMetrics::getTotalSpending).reversed())
@@ -173,20 +171,18 @@ public class CustomerSegmentServiceImpl implements CustomerSegmentService {
         var segments = segmentRepo.findByDeleteFlagFalseAndIsActiveTrueOrderByDisplayOrderAsc();
         var allMetrics = metricsRepo.computeAllCustomerMetrics();
 
-        var summaries = segments.stream()
-                .map(s -> {
-                    int count = membershipRepo.countBySegmentCode(s.getCode());
-                    return SegmentSummary.builder()
-                            .code(s.getCode())
-                            .segmentName(s.getSegmentName())
-                            .color(s.getColor())
-                            .icon(s.getIcon())
-                            .customerCount(count)
-                            .lastMonthCount(0)
-                            .growth(0)
-                            .build();
-                })
-                .toList();
+        var summaries = segments.stream().map(s -> {
+            int count = membershipRepo.countBySegmentCode(s.getCode());
+            return SegmentSummary.builder()
+                    .code(s.getCode())
+                    .segmentName(s.getSegmentName())
+                    .color(s.getColor())
+                    .icon(s.getIcon())
+                    .customerCount(count)
+                    .lastMonthCount(0)
+                    .growth(0)
+                    .build();
+        }).toList();
 
         var topSpenders = allMetrics.stream()
                 .sorted(Comparator.comparing(CustomerMetrics::getTotalSpending).reversed())
@@ -201,8 +197,7 @@ public class CustomerSegmentServiceImpl implements CustomerSegmentService {
                 .toList();
 
         var atRisk = allMetrics.stream()
-                .filter(m ->
-                        m.getDaysSinceLastVisit() >= 60 && m.getDaysSinceLastVisit() < 9999 && m.getVisitCount() >= 2)
+                .filter(m -> m.getDaysSinceLastVisit() >= 60 && m.getDaysSinceLastVisit() < 9999 && m.getVisitCount() >= 2)
                 .sorted(Comparator.comparing(CustomerMetrics::getTotalSpending).reversed())
                 .limit(10)
                 .map(m -> PreviewCustomer.builder()
@@ -228,14 +223,12 @@ public class CustomerSegmentServiceImpl implements CustomerSegmentService {
 
         Map<String, SegmentBadge> badgeMap = new HashMap<>();
         for (var s : segments) {
-            badgeMap.put(
-                    s.getCode(),
-                    SegmentBadge.builder()
-                            .code(s.getCode())
-                            .segmentName(s.getSegmentName())
-                            .color(s.getColor())
-                            .icon(s.getIcon())
-                            .build());
+            badgeMap.put(s.getCode(), SegmentBadge.builder()
+                    .code(s.getCode())
+                    .segmentName(s.getSegmentName())
+                    .color(s.getColor())
+                    .icon(s.getIcon())
+                    .build());
         }
 
         Map<UUID, List<String>> customerSegments = new HashMap<>();
@@ -246,17 +239,16 @@ public class CustomerSegmentServiceImpl implements CustomerSegmentService {
             }
         }
 
-        return allMetrics.stream()
-                .map(m -> CustomerWithSegments.builder()
-                        .customerId(m.getCustomerId())
-                        .customerName(m.getCustomerName())
-                        .phone(m.getPhone())
-                        .segments(customerSegments.getOrDefault(m.getCustomerId(), List.of()).stream()
-                                .map(badgeMap::get)
-                                .filter(Objects::nonNull)
-                                .toList())
-                        .build())
-                .toList();
+        return allMetrics.stream().map(m -> CustomerWithSegments.builder()
+                .customerId(m.getCustomerId())
+                .customerName(m.getCustomerName())
+                .phone(m.getPhone())
+                .segments(customerSegments.getOrDefault(m.getCustomerId(), List.of()).stream()
+                        .map(badgeMap::get)
+                        .filter(Objects::nonNull)
+                        .toList())
+                .build()
+        ).toList();
     }
 
     @Override
@@ -291,7 +283,8 @@ public class CustomerSegmentServiceImpl implements CustomerSegmentService {
                     rules.add(new RuleCondition(
                             rule.get("field").asText(),
                             rule.get("operator").asText(),
-                            rule.get("value").asText()));
+                            rule.get("value").asText()
+                    ));
                 }
                 return rules;
             }
@@ -316,20 +309,15 @@ public class CustomerSegmentServiceImpl implements CustomerSegmentService {
         try {
             return switch (rule.field()) {
                 case "visit_count" -> compareNumber(metrics.getVisitCount(), rule.operator(), rule.value());
-                case "days_since_last_visit" -> compareNumber(
-                        metrics.getDaysSinceLastVisit(), rule.operator(), rule.value());
+                case "days_since_last_visit" -> compareNumber(metrics.getDaysSinceLastVisit(), rule.operator(), rule.value());
                 case "total_spending" -> compareBigDecimal(metrics.getTotalSpending(), rule.operator(), rule.value());
                 case "avg_invoice" -> compareBigDecimal(metrics.getAvgInvoice(), rule.operator(), rule.value());
                 case "total_invoices" -> compareNumber(metrics.getTotalInvoices(), rule.operator(), rule.value());
                 case "vehicle_count" -> compareNumber(metrics.getVehicleCount(), rule.operator(), rule.value());
-                case "days_since_registration" -> compareNumber(
-                        metrics.getDaysSinceRegistration(), rule.operator(), rule.value());
-                case "avg_visit_interval" -> compareDouble(
-                        metrics.getAvgVisitIntervalDays(), rule.operator(), rule.value());
-                case "visits_last_30_days" -> compareNumber(
-                        metrics.getVisitsLast30Days(), rule.operator(), rule.value());
-                case "visits_last_90_days" -> compareNumber(
-                        metrics.getVisitsLast90Days(), rule.operator(), rule.value());
+                case "days_since_registration" -> compareNumber(metrics.getDaysSinceRegistration(), rule.operator(), rule.value());
+                case "avg_visit_interval" -> compareDouble(metrics.getAvgVisitIntervalDays(), rule.operator(), rule.value());
+                case "visits_last_30_days" -> compareNumber(metrics.getVisitsLast30Days(), rule.operator(), rule.value());
+                case "visits_last_90_days" -> compareNumber(metrics.getVisitsLast90Days(), rule.operator(), rule.value());
                 case "service_type_used" -> containsString(metrics.getServiceTypesUsed(), rule.value());
                 case "vehicle_brand" -> containsString(metrics.getVehicleBrands(), rule.value());
                 default -> false;

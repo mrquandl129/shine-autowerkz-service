@@ -10,8 +10,6 @@ import org.springframework.data.repository.query.Param;
 public interface ProductRepository extends JpaRepository<Product, Long> {
     Optional<Product> findByCode(String code);
 
-    Optional<Product> findByCodeAndDeleteFlagFalse(String code);
-
     Optional<Product> findByBarcode(String barcode);
 
     List<Product> findByDeleteFlagFalseOrderByProductNameAsc();
@@ -21,8 +19,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("SELECT p FROM Product p WHERE p.category.code = :categoryCode AND p.deleteFlag = false")
     List<Product> findByCategoryCode(@Param("categoryCode") String categoryCode);
 
-    @Query(
-            "SELECT p FROM Product p WHERE p.currentStock <= p.minStock AND p.trackInventory = true AND p.deleteFlag = false")
+    @Query("SELECT p FROM Product p WHERE p.currentStock <= p.minStock AND p.trackInventory = true AND p.deleteFlag = false")
     List<Product> findLowStockProducts();
 
     @Query("SELECT p FROM Product p WHERE p.currentStock = 0 AND p.trackInventory = true AND p.deleteFlag = false")
@@ -30,16 +27,13 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     long countByDeleteFlagFalse();
 
-    @Query(
-            "SELECT COUNT(p) FROM Product p WHERE p.currentStock <= p.minStock AND p.trackInventory = true AND p.deleteFlag = false")
+    @Query("SELECT COUNT(p) FROM Product p WHERE p.currentStock <= p.minStock AND p.trackInventory = true AND p.deleteFlag = false")
     long countLowStock();
 
-    @Query(
-            "SELECT COUNT(p) FROM Product p WHERE p.currentStock = 0 AND p.trackInventory = true AND p.deleteFlag = false")
+    @Query("SELECT COUNT(p) FROM Product p WHERE p.currentStock = 0 AND p.trackInventory = true AND p.deleteFlag = false")
     long countOutOfStock();
 
-    @Query(
-            "SELECT COALESCE(SUM(p.currentStock * p.costPrice), 0) FROM Product p WHERE p.deleteFlag = false AND p.trackInventory = true")
+    @Query("SELECT COALESCE(SUM(p.currentStock * p.costPrice), 0) FROM Product p WHERE p.deleteFlag = false AND p.trackInventory = true")
     java.math.BigDecimal calculateTotalInventoryValue();
 
     long countByCodeStartingWith(String prefix);

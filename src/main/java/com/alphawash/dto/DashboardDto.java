@@ -22,11 +22,7 @@ public class DashboardDto {
     private BusinessGoals businessGoals;
     private List<Alert> alerts;
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class KpiSummary {
         private BigDecimal todayRevenue;
         private BigDecimal yesterdayRevenue;
@@ -46,11 +42,7 @@ public class DashboardDto {
         private List<BigDecimal> revenueSparkline;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class RevenueDashboard {
         private List<DailyRevenue> revenueByDay;
         private List<MonthlyRevenue> revenueByMonth;
@@ -59,11 +51,7 @@ public class DashboardDto {
         private List<EmployeeRevenue> revenueByEmployee;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class DailyRevenue {
         private String date;
         private BigDecimal revenue;
@@ -72,11 +60,7 @@ public class DashboardDto {
         private int invoiceCount;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class MonthlyRevenue {
         private String month;
         private BigDecimal revenue;
@@ -84,44 +68,28 @@ public class DashboardDto {
         private BigDecimal profit;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class CategoryRevenue {
         private String category;
         private BigDecimal revenue;
         private int count;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class PaymentMethodRevenue {
         private String method;
         private BigDecimal amount;
         private int count;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class EmployeeRevenue {
         private String employeeName;
         private BigDecimal revenue;
         private int invoiceCount;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class ProfitDashboard {
         private BigDecimal totalRevenue;
         private BigDecimal serviceRevenue;
@@ -132,11 +100,7 @@ public class DashboardDto {
         private BigDecimal tipTotal;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class ServicePerformance {
         private List<ServiceStat> topByCount;
         private List<ServiceStat> topByRevenue;
@@ -144,11 +108,7 @@ public class DashboardDto {
         private BigDecimal productAttachRate;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class ServiceStat {
         private String serviceName;
         private String serviceCode;
@@ -157,11 +117,7 @@ public class DashboardDto {
         private BigDecimal avgPrice;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class CategoryDistribution {
         private String category;
         private int count;
@@ -169,11 +125,7 @@ public class DashboardDto {
         private double percentage;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class CustomerAnalytics {
         private int newCustomers;
         private int returningCustomers;
@@ -185,11 +137,7 @@ public class DashboardDto {
         private int totalCustomers;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class VipCustomer {
         private String customerName;
         private String phone;
@@ -198,11 +146,7 @@ public class DashboardDto {
         private String lastVisit;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class EmployeePerformance {
         private String employeeName;
         private Long employeeId;
@@ -213,11 +157,7 @@ public class DashboardDto {
         private int productsSold;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class WorkshopOperations {
         private int vehiclesInShop;
         private int completedToday;
@@ -225,11 +165,7 @@ public class DashboardDto {
         private double avgTurnaroundMinutes;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class FinancialHealth {
         private BigDecimal outstandingPayments;
         private int outstandingCount;
@@ -239,11 +175,7 @@ public class DashboardDto {
         private List<DailyCashFlow> dailyCashFlow;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class DailyCashFlow {
         private String date;
         private BigDecimal inflow;
@@ -251,11 +183,7 @@ public class DashboardDto {
         private BigDecimal net;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class BusinessGoals {
         private GoalProgress revenueGoal;
         private GoalProgress profitGoal;
@@ -263,11 +191,7 @@ public class DashboardDto {
         private GoalProgress customerGoal;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class GoalProgress {
         private BigDecimal target;
         private BigDecimal current;
@@ -276,11 +200,7 @@ public class DashboardDto {
         private int daysLeft;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class Alert {
         private String type;
         private String severity;

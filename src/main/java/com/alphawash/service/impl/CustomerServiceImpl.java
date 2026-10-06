@@ -222,9 +222,9 @@ public class CustomerServiceImpl implements CustomerService {
         Pageable pageable = PageRequest.of(page, size);
         var ordersPage = orderRepository.findByCustomer_IdAndDeleteFlagFalseOrderByDateDesc(id, pageable);
 
-        List<String> codes =
-                ordersPage.getContent().stream().map(Order::getCode).toList();
-        List<OrderDetail> details = codes.isEmpty() ? List.of() : orderDetailRepository.findByOrder_CodeIn(codes);
+        List<String> codes = ordersPage.getContent().stream().map(Order::getCode).toList();
+        List<OrderDetail> details =
+                codes.isEmpty() ? List.of() : orderDetailRepository.findByOrder_CodeIn(codes);
 
         Map<String, String> plateByOrderCode = details.stream()
                 .filter(d -> d.getOrder() != null && d.getVehicle() != null)
@@ -270,16 +270,10 @@ public class CustomerServiceImpl implements CustomerService {
         Customer customer = Customer.builder()
                 .customerName(request.name().trim())
                 .phone(request.phone().trim())
-                .email(
-                        StringUtils.isNullOrBlank(request.email())
-                                ? null
-                                : request.email().trim())
+                .email(StringUtils.isNullOrBlank(request.email()) ? null : request.email().trim())
                 .gender(request.gender())
                 .birthday(request.birthday())
-                .address(
-                        StringUtils.isNullOrBlank(request.address())
-                                ? null
-                                : request.address().trim())
+                .address(StringUtils.isNullOrBlank(request.address()) ? null : request.address().trim())
                 .note(request.note())
                 .status(CustomerStatus.ACTIVE)
                 .build();
@@ -300,11 +294,11 @@ public class CustomerServiceImpl implements CustomerService {
                 .orElseThrow(
                         () -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy khách hàng với id: " + id));
 
-        if (StringUtils.isNotNullOrBlank(request.phone())
-                && !request.phone().trim().equals(existing.getPhone())) {
+        if (StringUtils.isNotNullOrBlank(request.phone()) && !request.phone().trim().equals(existing.getPhone())) {
             customerRepository.findByPhone(request.phone().trim()).ifPresent(duplicate -> {
                 if (!duplicate.getId().equals(id)) {
-                    throw new BusinessException(HttpStatus.CONFLICT, "Số điện thoại đã tồn tại: " + request.phone());
+                    throw new BusinessException(
+                            HttpStatus.CONFLICT, "Số điện thoại đã tồn tại: " + request.phone());
                 }
             });
             existing.setPhone(request.phone().trim());
@@ -323,8 +317,7 @@ public class CustomerServiceImpl implements CustomerService {
             existing.setBirthday(request.birthday());
         }
         if (request.address() != null) {
-            existing.setAddress(
-                    request.address().isBlank() ? null : request.address().trim());
+            existing.setAddress(request.address().isBlank() ? null : request.address().trim());
         }
         if (request.note() != null) {
             existing.setNote(request.note());
@@ -342,8 +335,8 @@ public class CustomerServiceImpl implements CustomerService {
     public VehicleSummaryResponse addVehicle(UUID customerId, CustomerVehicleRequest request) {
         Customer customer = customerRepository
                 .findById(customerId)
-                .orElseThrow(() ->
-                        new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy khách hàng với id: " + customerId));
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.NOT_FOUND, "Không tìm thấy khách hàng với id: " + customerId));
 
         Vehicle vehicle = attachVehicle(customer, request);
         return toVehicleSummary(vehicle);
@@ -354,8 +347,7 @@ public class CustomerServiceImpl implements CustomerService {
     public VehicleSummaryResponse updateVehicle(UUID customerId, UUID vehicleId, CustomerVehicleRequest request) {
         Vehicle vehicle = vehicleRepository
                 .findById(vehicleId)
-                .orElseThrow(
-                        () -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy xe với id: " + vehicleId));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy xe với id: " + vehicleId));
 
         if (vehicle.getCustomer() == null || !vehicle.getCustomer().getId().equals(customerId)) {
             throw new BusinessException(HttpStatus.NOT_FOUND, "Xe không thuộc về khách hàng này");
@@ -390,8 +382,7 @@ public class CustomerServiceImpl implements CustomerService {
     public void removeVehicle(UUID customerId, UUID vehicleId) {
         Vehicle vehicle = vehicleRepository
                 .findById(vehicleId)
-                .orElseThrow(
-                        () -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy xe với id: " + vehicleId));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy xe với id: " + vehicleId));
 
         if (vehicle.getCustomer() == null || !vehicle.getCustomer().getId().equals(customerId)) {
             throw new BusinessException(HttpStatus.NOT_FOUND, "Xe không thuộc về khách hàng này");
@@ -414,10 +405,7 @@ public class CustomerServiceImpl implements CustomerService {
     public byte[] exportCsv(CustomerListRepository.Criteria criteria, List<UUID> ids) {
         List<CustomerListItemResponse> items;
         if (!CollectionUtils.isEmpty(ids)) {
-            items = ids.stream()
-                    .map(this::buildListItemForSingleCustomer)
-                    .filter(Objects::nonNull)
-                    .toList();
+            items = ids.stream().map(this::buildListItemForSingleCustomer).filter(Objects::nonNull).toList();
         } else {
             long total = customerListRepository.count(criteria);
             int exportSize = (int) Math.min(Math.max(total, 0), 20_000);
@@ -463,12 +451,11 @@ public class CustomerServiceImpl implements CustomerService {
                 .filter(c -> !Boolean.TRUE.equals(c.getDeleteFlag()))
                 .map(c -> {
                     var agg = customerStatsRepository.computeAggregateStats(id);
-                    List<VehicleRefResponse> vehicles =
-                            vehicleRepository.findByCustomerIdAndDeleteFlagFalse(id).stream()
-                                    .map(v -> new VehicleRefResponse(v.getId(), v.getLicensePlate()))
-                                    .toList();
-                    List<SegmentBadge> tags =
-                            computeTagsForCustomers(List.of(id)).getOrDefault(id, List.of());
+                    List<VehicleRefResponse> vehicles = vehicleRepository.findByCustomerIdAndDeleteFlagFalse(id)
+                            .stream()
+                            .map(v -> new VehicleRefResponse(v.getId(), v.getLicensePlate()))
+                            .toList();
+                    List<SegmentBadge> tags = computeTagsForCustomers(List.of(id)).getOrDefault(id, List.of());
                     return CustomerListItemResponse.builder()
                             .id(c.getId())
                             .name(c.getCustomerName())
@@ -534,15 +521,16 @@ public class CustomerServiceImpl implements CustomerService {
         if (customerIds.isEmpty()) {
             return Map.of();
         }
-        List<CustomerSegment> segments =
-                customerSegmentRepository.findByDeleteFlagFalseAndIsActiveTrueOrderByDisplayOrderAsc();
+        List<CustomerSegment> segments = customerSegmentRepository.findByDeleteFlagFalseAndIsActiveTrueOrderByDisplayOrderAsc();
         Map<String, SegmentBadge> badgeByCode = segments.stream()
-                .collect(Collectors.toMap(CustomerSegment::getCode, s -> SegmentBadge.builder()
-                        .code(s.getCode())
-                        .segmentName(s.getSegmentName())
-                        .color(s.getColor())
-                        .icon(s.getIcon())
-                        .build()));
+                .collect(Collectors.toMap(
+                        CustomerSegment::getCode,
+                        s -> SegmentBadge.builder()
+                                .code(s.getCode())
+                                .segmentName(s.getSegmentName())
+                                .color(s.getColor())
+                                .icon(s.getIcon())
+                                .build()));
 
         Map<UUID, List<SegmentBadge>> result = new HashMap<>();
         for (var membership : customerSegmentMembershipRepository.findByCustomerIdIn(customerIds)) {
@@ -579,7 +567,8 @@ public class CustomerServiceImpl implements CustomerService {
                     .findById(request.linkVehicleId())
                     .orElseThrow(() -> new BusinessException(
                             HttpStatus.NOT_FOUND, "Không tìm thấy xe với id: " + request.linkVehicleId()));
-            if (vehicle.getCustomer() != null && !vehicle.getCustomer().getId().equals(customer.getId())) {
+            if (vehicle.getCustomer() != null
+                    && !vehicle.getCustomer().getId().equals(customer.getId())) {
                 throw new DuplicateVehicleException(
                         "Xe đã có chủ sở hữu khác: " + vehicle.getLicensePlate(),
                         VehicleConverter.INSTANCE.toDto(vehicle));
@@ -631,15 +620,15 @@ public class CustomerServiceImpl implements CustomerService {
         if (request.brandId() != null) {
             Brand brand = brandRepository
                     .findById(request.brandId())
-                    .orElseThrow(() -> new BusinessException(
-                            HttpStatus.NOT_FOUND, "Không tìm thấy hãng xe với id: " + request.brandId()));
+                    .orElseThrow(() ->
+                            new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy hãng xe với id: " + request.brandId()));
             vehicle.setBrand(brand);
         }
         if (request.modelId() != null) {
             Model model = modelRepository
                     .findById(request.modelId())
-                    .orElseThrow(() -> new BusinessException(
-                            HttpStatus.NOT_FOUND, "Không tìm thấy dòng xe với id: " + request.modelId()));
+                    .orElseThrow(() ->
+                            new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy dòng xe với id: " + request.modelId()));
             vehicle.setModel(model);
         }
     }
@@ -666,15 +655,9 @@ public class CustomerServiceImpl implements CustomerService {
                     .append(',')
                     .append(it.getTotalVisits())
                     .append(',')
-                    .append(
-                            it.getTotalSpending() != null
-                                    ? it.getTotalSpending().toPlainString()
-                                    : "0")
+                    .append(it.getTotalSpending() != null ? it.getTotalSpending().toPlainString() : "0")
                     .append(',')
-                    .append(
-                            it.getLastVisitDate() != null
-                                    ? it.getLastVisitDate().toString()
-                                    : "")
+                    .append(it.getLastVisitDate() != null ? it.getLastVisitDate().toString() : "")
                     .append(',')
                     .append(csvEscape(it.getTags().stream()
                             .map(SegmentBadge::getSegmentName)

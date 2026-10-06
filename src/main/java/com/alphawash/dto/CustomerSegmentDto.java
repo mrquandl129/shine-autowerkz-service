@@ -25,11 +25,7 @@ public class CustomerSegmentDto {
     private Boolean isActive;
     private int customerCount;
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class CustomerMetrics {
         private UUID customerId;
         private String customerName;
@@ -49,22 +45,14 @@ public class CustomerSegmentDto {
         private List<String> vehicleBrands;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class SegmentPreview {
         private String segmentName;
         private int matchCount;
         private List<PreviewCustomer> customers;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class PreviewCustomer {
         private UUID customerId;
         private String customerName;
@@ -73,22 +61,14 @@ public class CustomerSegmentDto {
         private int visitCount;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class SegmentDashboard {
         private List<SegmentSummary> segments;
         private List<PreviewCustomer> topSpenders;
         private List<PreviewCustomer> atRiskCustomers;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class SegmentSummary {
         private String code;
         private String segmentName;
@@ -99,11 +79,7 @@ public class CustomerSegmentDto {
         private int growth;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class CustomerWithSegments {
         private UUID customerId;
         private String customerName;
@@ -111,11 +87,7 @@ public class CustomerSegmentDto {
         private List<SegmentBadge> segments;
     }
 
-    @Getter
-    @Setter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     public static class SegmentBadge {
         private String code;
         private String segmentName;

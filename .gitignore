@@ -39,21 +39,5 @@ out/
 ### Data backup and temporary files ###
 /pgdata-backup
 
-### Windows executable output ###
-shine-autowerkz-server.exe
-
-# Local environment and secrets
-.env
-.env.*
-!.env.example
-# Runtime databases and local data
-*.db
-*.sqlite
-*.sqlite3
-src/main/resources/data_customer_production.csv
-# Logs and temporary files
-*.log
-*.tmp
-# Local editor and assistant state
-.claude/
-.DS_Store
+### Alpha wash file ###
+alpha.exe

@@ -25,8 +25,6 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
 
     List<OrderDetail> findByOrder_Code(String orderCode);
 
-    List<OrderDetail> findByOrder_CodeAndDeleteFlagFalse(String orderCode);
-
     List<OrderDetail> findByOrder_CodeIn(List<String> orderCodes);
 
     List<OrderDetail> findAllByVehicle_IdAndDeleteFlagFalse(UUID vehicleId);

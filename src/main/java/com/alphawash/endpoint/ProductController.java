@@ -61,9 +61,7 @@ public class ProductController {
     @PatchMapping(UPDATE_ENDPOINT + "/code/{code}")
     public ResponseEntity<ProductDto> update(@PathVariable String code, @RequestBody ProductDto request) {
         ProductDto updated = service.update(code, request);
-        return updated != null
-                ? ResponseEntity.ok(updated)
-                : ResponseEntity.notFound().build();
+        return updated != null ? ResponseEntity.ok(updated) : ResponseEntity.notFound().build();
     }
 
     @Operation(summary = "Delete a product")

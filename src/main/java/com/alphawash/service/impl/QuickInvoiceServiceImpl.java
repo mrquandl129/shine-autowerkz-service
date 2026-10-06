@@ -27,8 +27,7 @@ public class QuickInvoiceServiceImpl implements QuickInvoiceService {
     @Override
     @Transactional(readOnly = true)
     public List<QuickServiceGroupDto> getGroupedServices() {
-        String sql =
-                """
+        String sql = """
             SELECT st.code              AS service_type_code,
                    st.service_type_name  AS service_type_name,
                    s.code               AS service_code,
@@ -79,10 +78,7 @@ public class QuickInvoiceServiceImpl implements QuickInvoiceService {
                         .map(r -> QuickCatalogDto.builder()
                                 .catalogCode((String) r[5])
                                 .size((String) r[6])
-                                .price(
-                                        r[7] instanceof BigDecimal bd
-                                                ? bd
-                                                : BigDecimal.valueOf(((Number) r[7]).doubleValue()))
+                                .price(r[7] instanceof BigDecimal bd ? bd : BigDecimal.valueOf(((Number) r[7]).doubleValue()))
                                 .build())
                         .toList();
 
@@ -107,8 +103,7 @@ public class QuickInvoiceServiceImpl implements QuickInvoiceService {
     @Override
     @Transactional(readOnly = true)
     public List<RecentVehicleDto> getRecentVehicles(int limit) {
-        String sql =
-                """
+        String sql = """
             SELECT * FROM (
                 SELECT DISTINCT ON (v.id)
                     v.id::text          AS vehicle_id,
@@ -156,7 +151,9 @@ public class QuickInvoiceServiceImpl implements QuickInvoiceService {
                         .modelCode((String) row[8])
                         .modelName((String) row[9])
                         .vehicleSize((String) row[10])
-                        .lastOrderDate(row[11] instanceof Timestamp ts ? ts.toLocalDateTime() : (LocalDateTime) row[11])
+                        .lastOrderDate(row[11] instanceof Timestamp ts
+                                ? ts.toLocalDateTime()
+                                : (LocalDateTime) row[11])
                         .build())
                 .toList();
     }

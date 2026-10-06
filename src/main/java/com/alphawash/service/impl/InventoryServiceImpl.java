@@ -4,7 +4,6 @@ import com.alphawash.constant.InventoryTransactionType;
 import com.alphawash.dto.InventoryTransactionDto;
 import com.alphawash.entity.InventoryTransaction;
 import com.alphawash.entity.Product;
-import com.alphawash.exception.BusinessException;
 import com.alphawash.repository.InventoryTransactionRepository;
 import com.alphawash.repository.ProductRepository;
 import com.alphawash.request.InventoryAdjustRequest;
@@ -14,7 +13,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,51 +40,20 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     @Transactional
     public InventoryTransactionDto adjust(InventoryAdjustRequest request) {
-        if (request == null
-                || request.getProductCode() == null
-                || request.getProductCode().isBlank()) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Mã sản phẩm không được để trống");
-        }
-        if (request.getQuantity() == null) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Số lượng không được để trống");
-        }
-        if (request.getType() == null || request.getType().isBlank()) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Loại giao dịch không được để trống");
-        }
+        Product product = productRepository.findByCode(request.getProductCode())
+                .orElseThrow(() -> new RuntimeException("Product not found: " + request.getProductCode()));
 
-        Product product = productRepository
-                .findByCodeAndDeleteFlagFalse(request.getProductCode())
-                .orElseThrow(() -> new BusinessException(
-                        HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm: " + request.getProductCode()));
-
-        InventoryTransactionType type;
-        try {
-            type = InventoryTransactionType.valueOf(request.getType().trim().toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Loại giao dịch không hợp lệ: " + request.getType());
-        }
+        InventoryTransactionType type = InventoryTransactionType.valueOf(request.getType());
         int beforeQty = product.getCurrentStock() != null ? product.getCurrentStock() : 0;
         int quantity = request.getQuantity();
-        if (type == InventoryTransactionType.ADJUSTMENT ? quantity < 0 : quantity <= 0) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    type == InventoryTransactionType.ADJUSTMENT
-                            ? "Số lượng điều chỉnh không được âm"
-                            : "Số lượng giao dịch phải lớn hơn 0");
-        }
-
-        long afterQtyLong;
+        int afterQty;
 
         switch (type) {
-            case STOCK_IN, PURCHASE_RECEIVE, RETURN -> afterQtyLong = (long) beforeQty + quantity;
-            case STOCK_OUT, SALE -> afterQtyLong = (long) beforeQty - quantity;
-            case ADJUSTMENT -> afterQtyLong = quantity;
-            default -> afterQtyLong = beforeQty;
+            case STOCK_IN, PURCHASE_RECEIVE, RETURN -> afterQty = beforeQty + quantity;
+            case STOCK_OUT, SALE -> afterQty = beforeQty - quantity;
+            case ADJUSTMENT -> afterQty = quantity;
+            default -> afterQty = beforeQty;
         }
-        if (afterQtyLong < 0 || afterQtyLong > Integer.MAX_VALUE) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Tồn kho sau giao dịch không hợp lệ");
-        }
-        int afterQty = (int) afterQtyLong;
 
         product.setCurrentStock(afterQty);
         productRepository.save(product);

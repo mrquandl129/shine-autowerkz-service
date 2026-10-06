@@ -36,7 +36,7 @@ public class BrandController {
     @Operation(summary = "Get all brands with their associated models")
     @ApiResponses(
             value = {@ApiResponse(responseCode = "200", description = "Successfully retrieved brands with models")})
-    @GetMapping("/with-models")
+    @GetMapping(API_BRAND_WITH_MODELS)
     public ResponseEntity<List<BrandWithModelDto>> getBrandsWithModels() {
         List<BrandWithModelDto> result = brandService.getBrandWithModel();
         return ResponseEntity.ok(result);
@@ -48,12 +48,12 @@ public class BrandController {
                 @ApiResponse(responseCode = "200", description = "Successfully retrieved brand with models"),
                 @ApiResponse(responseCode = "404", description = "Brand not found")
             })
-    @GetMapping("/with-models/by-code")
-    public ResponseEntity<BrandWithModelDto> getBrandWithModelsById(@RequestParam String code) {
+    @GetMapping(API_BRAND_WITH_MODELS + "/by-code")
+    public BrandWithModelDto getBrandWithModelsById(@RequestParam String code) {
         BrandWithModelDto result = brandService.getBrandWithModelByBrandCode(code);
         return ObjectUtils.isNotNull(result)
-                ? ResponseEntity.ok(result)
-                : ResponseEntity.notFound().build();
+                ? ResponseEntity.ok(result).getBody()
+                : (BrandWithModelDto) ResponseEntity.notFound().build().getBody();
     }
 
     @Operation(summary = "Get a brand by ID")

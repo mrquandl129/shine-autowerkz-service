@@ -49,16 +49,13 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
     @Override
     @Transactional
     public ProductCategoryDto update(String code, ProductCategoryDto dto) {
-        return repository
-                .findByCode(code)
-                .map(entity -> {
-                    if (dto.getCategoryName() != null) entity.setCategoryName(dto.getCategoryName());
-                    if (dto.getColor() != null) entity.setColor(dto.getColor());
-                    if (dto.getDisplayOrder() != null) entity.setDisplayOrder(dto.getDisplayOrder());
-                    if (dto.getIsActive() != null) entity.setIsActive(dto.getIsActive());
-                    return toDto(repository.save(entity));
-                })
-                .orElse(null);
+        return repository.findByCode(code).map(entity -> {
+            if (dto.getCategoryName() != null) entity.setCategoryName(dto.getCategoryName());
+            if (dto.getColor() != null) entity.setColor(dto.getColor());
+            if (dto.getDisplayOrder() != null) entity.setDisplayOrder(dto.getDisplayOrder());
+            if (dto.getIsActive() != null) entity.setIsActive(dto.getIsActive());
+            return toDto(repository.save(entity));
+        }).orElse(null);
     }
 
     @Override

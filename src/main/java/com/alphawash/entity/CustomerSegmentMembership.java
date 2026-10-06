@@ -6,9 +6,8 @@ import java.util.UUID;
 import lombok.*;
 
 @Entity
-@Table(
-        name = "customer_segment_membership",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"segment_code", "customer_id"}))
+@Table(name = "customer_segment_membership",
+       uniqueConstraints = @UniqueConstraint(columnNames = {"segment_code", "customer_id"}))
 @Getter
 @Setter
 @Builder

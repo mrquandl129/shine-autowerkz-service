@@ -17,7 +17,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class CustomerListRepository {
 
-    private static final Set<String> SORTABLE_FIELDS = Set.of("name", "totalSpending", "totalVisits", "lastVisitDate");
+    private static final Set<String> SORTABLE_FIELDS =
+            Set.of("name", "totalSpending", "totalVisits", "lastVisitDate");
 
     private static final String FROM_JOIN =
             """

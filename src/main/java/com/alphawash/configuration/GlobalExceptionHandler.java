@@ -4,22 +4,17 @@ import com.alphawash.exception.BusinessException;
 import com.alphawash.exception.DuplicateVehicleException;
 import com.alphawash.exception.InvalidArgumentException;
 import com.alphawash.response.ApiResponse;
-import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.server.ResponseStatusException;
 
 @Slf4j
 @RestControllerAdvice
@@ -31,8 +26,8 @@ public class GlobalExceptionHandler {
      * @return ResponseEntity chứa ApiResponse với thông tin lỗi
      */
     @ExceptionHandler(InvalidArgumentException.class)
-    public ResponseEntity<ApiResponse<Object>> handleInvalidArgument(InvalidArgumentException ex) {
-        log.debug("Invalid argument: {}", ex.getMessage());
+    public ResponseEntity<ApiResponse<Object>> handleException(Exception ex) {
+        ex.printStackTrace(); // debug, sau này log bằng logger
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiResponse.error(ex.getMessage()));
     }
 
@@ -47,30 +42,6 @@ public class GlobalExceptionHandler {
                 .map(err -> err.getField() + ": " + err.getDefaultMessage())
                 .collect(Collectors.joining(", "));
         return ResponseEntity.badRequest().body(ApiResponse.error("Validation failed: " + errorMsg));
-    }
-
-    @ExceptionHandler({
-        HttpMessageNotReadableException.class,
-        MethodArgumentTypeMismatchException.class,
-        MissingServletRequestParameterException.class,
-        IllegalArgumentException.class
-    })
-    public ResponseEntity<ApiResponse<Object>> handleBadRequest(Exception ex) {
-        log.debug("Bad request: {}", ex.getMessage());
-        return ResponseEntity.badRequest().body(ApiResponse.error("Invalid request"));
-    }
-
-    @ExceptionHandler(NoSuchElementException.class)
-    public ResponseEntity<ApiResponse<Object>> handleNotFound(NoSuchElementException ex) {
-        log.debug("Resource not found: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.error("Resource not found"));
-    }
-
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ApiResponse<Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
-        log.debug("Data integrity violation", ex);
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(ApiResponse.error("Resource already exists or is referenced"));
     }
 
     /**
@@ -92,8 +63,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateVehicleException.class)
     public ResponseEntity<ApiResponse<Object>> handleDuplicateVehicle(DuplicateVehicleException ex) {
         log.debug("Duplicate vehicle detected: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(ApiResponse.error(ex.getMessage(), ex.getExistingVehicle()));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(ex.getMessage(), ex.getExistingVehicle()));
+    }
+
+    /**
+     * Xử lý lỗi Jackson khi không parse được request body (VD: LocalTime nhận empty string).
+     * Giúp debug — trả về message cụ thể thay vì 400 mặc định của Spring.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Object>> handleNotReadable(HttpMessageNotReadableException ex) {
+        log.error("Request body parse error: {}", ex.getMessage());
+        String msg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
+        return ResponseEntity.badRequest().body(ApiResponse.error("Request body không hợp lệ: " + msg));
     }
 
     @ExceptionHandler(BadCredentialsException.class)
@@ -109,11 +90,5 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Object>> handleAccessDenied(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.error("Access denied"));
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ApiResponse<Object>> handleResponseStatus(ResponseStatusException ex) {
-        String message = ex.getReason() != null ? ex.getReason() : "Request failed";
-        return ResponseEntity.status(ex.getStatusCode()).body(ApiResponse.error(message));
     }
 }
