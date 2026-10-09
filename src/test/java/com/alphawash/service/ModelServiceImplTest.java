@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 
 import com.alphawash.entity.Model;
 import com.alphawash.exception.BusinessException;
@@ -65,5 +67,23 @@ class ModelServiceImplTest {
         BusinessException exception = assertThrows(BusinessException.class, () -> service.findByBrandCode("  "));
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+    }
+
+    @Test
+    void generatesMissingModelCodeForNewManagementFormAndPreservesExplicitCodes() {
+        var brand = com.alphawash.entity.Brand.builder().id(1L).code("B0001").build();
+        when(brandRepository.findById(1L)).thenReturn(Optional.of(brand));
+        when(modelRepository.generateModelCode()).thenReturn("M9001");
+        when(modelRepository.save(any(Model.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        var service = new ModelServiceImpl(modelRepository, brandRepository);
+
+        var generated = service.create(com.alphawash.dto.ModelDto.builder()
+                .brandId(1L).modelName("New XL model").size("XL").build());
+        assertEquals("M9001", generated.getCode());
+        assertEquals("XL", generated.getSize());
+        var explicit = service.create(com.alphawash.dto.ModelDto.builder()
+                .brandId(1L).code("M9002").modelName("Explicit model").build());
+        assertEquals("M9002", explicit.getCode());
+        verify(modelRepository).generateModelCode();
     }
 }

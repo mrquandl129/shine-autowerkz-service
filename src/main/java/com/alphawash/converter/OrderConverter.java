@@ -3,8 +3,10 @@ package com.alphawash.converter;
 import com.alphawash.dto.*;
 import com.alphawash.entity.Employee;
 import com.alphawash.entity.OrderProductDtl;
+import com.alphawash.entity.ServiceItem;
 import com.alphawash.repository.EmployeeRepository;
 import com.alphawash.repository.OrderProductDtlRepository;
+import com.alphawash.repository.ServiceItemRepository;
 import java.math.BigDecimal;
 import java.sql.Time;
 import java.sql.Timestamp;
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Component;
 public class OrderConverter {
 
     private final OrderProductDtlRepository orderProductDtlRepository;
+    private final ServiceItemRepository serviceItemRepository;
 
     public List<OrderFullDto> mapToOrderFullDto(List<Object[]> rows, EmployeeRepository employeeRepository) {
         Map<UUID, OrderFullDto> orderMap = new LinkedHashMap<>();
@@ -40,6 +43,21 @@ public class OrderConverter {
         // Bước 2: lấy map nhân viên
         Map<Long, Employee> employeeMap = employeeRepository.findAllById(allEmployeeIds).stream()
                 .collect(Collectors.toMap(Employee::getId, Function.identity()));
+
+        Set<UUID> itemIds = new HashSet<>();
+        for (Object[] row : rows) {
+            String code = row.length > 42 ? (String) row[42] : null;
+            if (code != null && code.startsWith("SI_")) {
+                try {
+                    itemIds.add(UUID.fromString(code.substring(3)));
+                } catch (IllegalArgumentException ignored) {
+                    // A historical malformed code can still be displayed by its stored key.
+                }
+            }
+        }
+        Map<UUID, ServiceItem> itemMap = itemIds.isEmpty() ? Map.of()
+                : serviceItemRepository.findAllById(itemIds).stream()
+                        .collect(Collectors.toMap(ServiceItem::getId, Function.identity()));
 
         for (Object[] row : rows) {
             int i = 0;
@@ -97,6 +115,7 @@ public class OrderConverter {
             String scCode = (String) row[i++];
             BigDecimal scPrice = (BigDecimal) row[i++];
             String scSize = (String) row[i++];
+            String storedServiceCode = row.length > 42 ? (String) row[42] : null;
 
             // === ORDER ===
             OrderFullDto order = orderMap.computeIfAbsent(orderId, id -> {
@@ -192,6 +211,30 @@ public class OrderConverter {
                 sc.setSize(scSize);
                 service.setServiceCatalog(sc);
 
+                detail.getService().add(service);
+            } else if (storedServiceCode != null && storedServiceCode.startsWith("SI_")) {
+                ServiceItem item = null;
+                String itemId = storedServiceCode.substring(3);
+                try {
+                    item = itemMap.get(UUID.fromString(itemId));
+                } catch (IllegalArgumentException ignored) {
+                    // Preserve the invoice even if historical catalog metadata is unavailable.
+                }
+                OrderFullDto.ServiceDTO service = new OrderFullDto.ServiceDTO();
+                service.setId(-1L);
+                service.setServiceCode(itemId);
+                service.setServiceName(item != null ? item.getName() : storedServiceCode);
+                service.setServiceTypeCode(item != null ? item.getCategoryCode() : null);
+                service.setAdjustedPrice(adjustedPrice);
+                service.setAdjustedPriceFlag(adjustedPriceFlag);
+                service.setAdjustedPriceReason(adjustedPriceReason);
+                service.setQuantity(quantity);
+
+                OrderFullDto.ServiceCatalogDTO catalog = new OrderFullDto.ServiceCatalogDTO();
+                catalog.setCode(storedServiceCode);
+                catalog.setListedPrice(adjustedPrice);
+                catalog.setSize(size);
+                service.setServiceCatalog(catalog);
                 detail.getService().add(service);
             }
         }

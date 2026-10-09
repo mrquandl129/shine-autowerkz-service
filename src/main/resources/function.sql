@@ -524,27 +524,38 @@ BEGIN
 
     RETURN QUERY
         SELECT DATE(o.date) AS order_date,
-               st.code AS service_type_code,
-               s.service_name,
-               st.service_type_name,
+               (CASE WHEN si.id IS NOT NULL THEN COALESCE(si.category_code, si.category, 'OTHER')
+                     ELSE st.code END)::VARCHAR AS service_type_code,
+               COALESCE(si.name, s.service_name)::VARCHAR AS service_name,
+               (CASE WHEN si.id IS NOT NULL THEN COALESCE(cat.name, si.category_code, si.category, 'Khác')
+                     ELSE st.service_type_name END)::VARCHAR AS service_type_name,
                SUM(
                        (CASE
+                            WHEN si.id IS NOT NULL THEN osd.adjusted_price
                             WHEN osd.adjusted_price_flag THEN COALESCE(osd.adjusted_price, sc.price)
                             ELSE sc.price
                            END) * COALESCE(osd.quantity, 1)
                    ) AS net_revenue,
-               SUM(sc.price * COALESCE(osd.quantity, 1)) AS gross_revenue
+               SUM((CASE WHEN si.id IS NOT NULL THEN osd.adjusted_price ELSE sc.price END)
+                   * COALESCE(osd.quantity, 1)) AS gross_revenue
         FROM orders o
                  JOIN order_detail od ON od.order_code = o.code AND od.delete_flag = FALSE
                  JOIN order_service_dtl osd ON osd.order_detail_code = od.code AND osd.delete_flag = FALSE
-                 JOIN service_catalog sc ON sc.code = osd.service_catalog_code AND sc.delete_flag = FALSE
-                 JOIN service s ON s.code = sc.service_code AND s.delete_flag = FALSE
-                 JOIN service_type st ON st.code = s.service_type_code AND st.delete_flag = FALSE
+                 LEFT JOIN service_item si ON osd.service_catalog_code = 'SI_' || si.id::TEXT
+                 LEFT JOIN service_category cat ON cat.code = COALESCE(si.category_code, si.category)
+                 LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code AND sc.delete_flag = FALSE
+                 LEFT JOIN service s ON s.code = sc.service_code AND s.delete_flag = FALSE
+                 LEFT JOIN service_type st ON st.code = s.service_type_code AND st.delete_flag = FALSE
         WHERE o.date >= p_start_date::TIMESTAMP
           AND o.date < (p_end_date + 1)::TIMESTAMP
           AND o.delete_flag = FALSE
           AND o.payment_status = p_order_status
-        GROUP BY DATE(o.date), st.code, st.service_type_name, s.service_name
+          AND (si.id IS NOT NULL OR st.code IS NOT NULL)
+        GROUP BY DATE(o.date),
+                 CASE WHEN si.id IS NOT NULL THEN COALESCE(si.category_code, si.category, 'OTHER') ELSE st.code END,
+                 COALESCE(si.name, s.service_name),
+                 CASE WHEN si.id IS NOT NULL THEN COALESCE(cat.name, si.category_code, si.category, 'Khác')
+                      ELSE st.service_type_name END
         ORDER BY order_date, service_type_code;
 END;
 $$ LANGUAGE plpgsql;
@@ -563,18 +574,20 @@ AS
 $$
 BEGIN
     RETURN QUERY
-        SELECT s.code         AS service_code,
-               s.service_name AS service_name,
+        SELECT (CASE WHEN si.id IS NOT NULL THEN osd.service_catalog_code ELSE s.code END)::VARCHAR AS service_code,
+               COALESCE(si.name, s.service_name)::VARCHAR AS service_name,
                COUNT(1)       AS usage_count,
-               SUM(sc.price)  AS total_revenue
+               SUM(CASE WHEN si.id IS NOT NULL THEN osd.adjusted_price * COALESCE(osd.quantity, 1)
+                        ELSE sc.price END) AS total_revenue
         FROM order_service_dtl osd
                  JOIN order_detail od
                       ON od.code = osd.order_detail_code
                           AND od.delete_flag = FALSE
-                 JOIN service_catalog sc
+                 LEFT JOIN service_item si ON osd.service_catalog_code = 'SI_' || si.id::TEXT
+                 LEFT JOIN service_catalog sc
                       ON sc.code = osd.service_catalog_code
                           AND sc.delete_flag = FALSE
-                 JOIN service s
+                 LEFT JOIN service s
                       ON s.code = sc.service_code
                           AND s.delete_flag = FALSE
                  JOIN orders o
@@ -587,7 +600,9 @@ BEGIN
           AND o.date >= p_start_date::TIMESTAMP
           AND o.date < (p_end_date + 1)::TIMESTAMP
           AND osd.delete_flag = FALSE
-        GROUP BY s.code, s.service_name
+          AND (si.id IS NOT NULL OR s.code IS NOT NULL)
+        GROUP BY CASE WHEN si.id IS NOT NULL THEN osd.service_catalog_code ELSE s.code END,
+                 COALESCE(si.name, s.service_name)
         ORDER BY usage_count DESC,
                  total_revenue DESC
         LIMIT 5;
@@ -802,14 +817,17 @@ BEGIN
     RETURN QUERY
     select
         ROW_NUMBER() OVER (ORDER BY o.date)::INT AS id,
-        s.service_name,
+        COALESCE(si.name, s.service_name)::VARCHAR AS service_name,
         o.date 
     from orders o
-	join order_detail od on od.order_code = o.code
+	join order_detail od on od.order_code = o.code AND od.delete_flag = FALSE
 	join vehicle v on od.vehicle_id = v.id
-	join order_service_dtl osd on od.code = osd.order_detail_code
-	join service_catalog sc on osd.service_catalog_code  = sc.code
-	join service s on sc.service_code = s.code
-	where v.license_plate = p_license_plate;
+	join order_service_dtl osd on od.code = osd.order_detail_code AND osd.delete_flag = FALSE
+    LEFT JOIN service_item si ON osd.service_catalog_code = 'SI_' || si.id::TEXT
+	LEFT JOIN service_catalog sc on osd.service_catalog_code = sc.code
+	LEFT JOIN service s on sc.service_code = s.code
+	where v.license_plate = p_license_plate
+      AND o.delete_flag = FALSE
+      AND (si.id IS NOT NULL OR s.code IS NOT NULL);
 END;
 $$ LANGUAGE plpgsql;

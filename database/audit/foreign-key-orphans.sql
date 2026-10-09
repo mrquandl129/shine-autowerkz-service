@@ -1,4 +1,4 @@
--- READ-ONLY audit for the three intentionally deferred foreign keys.
+-- READ-ONLY audit for deferred foreign keys and polymorphic order service references.
 -- This file must not change application data.
 BEGIN TRANSACTION READ ONLY;
 
@@ -12,10 +12,11 @@ WITH orphan_counts AS (
     UNION ALL
 
     SELECT
-        'order_service_dtl.service_catalog_code -> service_catalog.code',
-        COUNT(*) FILTER (WHERE osd.service_catalog_code IS NOT NULL AND sc.code IS NULL)
+        'order_service_dtl.service_catalog_code -> service_catalog.code OR SI_<service_item.id>',
+        COUNT(*) FILTER (WHERE osd.service_catalog_code IS NOT NULL AND sc.code IS NULL AND si.id IS NULL)
     FROM order_service_dtl osd
-    LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code
+    LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code AND LEFT(osd.service_catalog_code, 3) <> 'SI_'
+    LEFT JOIN service_item si ON osd.service_catalog_code = 'SI_' || si.id::TEXT
 
     UNION ALL
 
@@ -39,13 +40,15 @@ WHERE o.customer_id IS NOT NULL
   AND c.id IS NULL
 LIMIT 20;
 
-SELECT 'order_service_dtl.service_catalog_code -> service_catalog.code' AS relationship,
+SELECT 'order_service_dtl.service_catalog_code -> service_catalog.code OR SI_<service_item.id>' AS relationship,
        osd.code AS child_key,
        osd.service_catalog_code AS missing_parent_key
 FROM order_service_dtl osd
-LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code
+LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code AND LEFT(osd.service_catalog_code, 3) <> 'SI_'
+LEFT JOIN service_item si ON osd.service_catalog_code = 'SI_' || si.id::TEXT
 WHERE osd.service_catalog_code IS NOT NULL
   AND sc.code IS NULL
+  AND si.id IS NULL
 LIMIT 20;
 
 SELECT 'service_combo_dtl.service_catalog_code -> service_catalog.code' AS relationship,

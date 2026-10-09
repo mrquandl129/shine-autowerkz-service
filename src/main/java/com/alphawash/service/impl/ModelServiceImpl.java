@@ -45,6 +45,9 @@ public class ModelServiceImpl implements ModelService {
                         new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy hãng xe: " + dto.getBrandId()));
         Model model = converter.toEntity(dto);
         model.setBrand(brand);
+        if (model.getCode() == null || model.getCode().isBlank()) {
+            model.setCode(modelRepository.generateModelCode());
+        }
         return converter.toDto(modelRepository.save(model));
     }
 

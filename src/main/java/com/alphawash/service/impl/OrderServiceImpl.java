@@ -23,6 +23,7 @@ import com.alphawash.repository.OrderRepository;
 import com.alphawash.repository.OrderServiceDtlRepository;
 import com.alphawash.repository.ProductRepository;
 import com.alphawash.repository.ServiceCatalogRepository;
+import com.alphawash.repository.ServiceItemRepository;
 import com.alphawash.repository.VehicleRepository;
 import com.alphawash.request.BulkPaymentRequest;
 import com.alphawash.request.OrderCreateRequest;
@@ -58,6 +59,7 @@ public class OrderServiceImpl implements OrderService {
     private final EmployeeRepository employeeRepository;
     private final CustomerRepository customerRepository;
     private final ServiceCatalogRepository serviceCatalogRepository;
+    private final ServiceItemRepository serviceItemRepository;
     private final ModelRepository modelRepository;
     private final BrandRepository brandRepository;
     private final VehicleRepository vehicleRepository;
@@ -212,17 +214,23 @@ public class OrderServiceImpl implements OrderService {
 
             // ===== 5. Gán các dịch vụ cho từng chi tiết =====
             if (CollectionUtils.isNotEmpty(detailReq.services())) {
+                List<String> serviceCodes = detailReq.services().stream()
+                        .map(serviceReq -> resolveServiceCode(serviceReq.serviceCatalogCode(),
+                                serviceReq.serviceItemId(), serviceReq.adjustedPrice()))
+                        .toList();
+                validateUniqueNewServiceCodes(serviceCodes);
+                int serviceIndex = 0;
                 for (OrderCreateRequest.ServiceCreateRequest serviceReq : detailReq.services()) {
-                    ServiceCatalog sc = serviceCatalogRepository
-                            .findByCode(serviceReq.serviceCatalogCode())
-                            .orElseThrow(() -> new BusinessException(
-                                    HttpStatus.BAD_REQUEST,
-                                    "Gói dịch vụ không tồn tại: " + serviceReq.serviceCatalogCode()));
+                    String catalogCode = serviceCodes.get(serviceIndex++);
+                    if (!catalogCode.startsWith("SI_")) {
+                        serviceCatalogRepository.findByCode(catalogCode).orElseThrow(() -> new BusinessException(
+                                HttpStatus.BAD_REQUEST, "Gói dịch vụ không tồn tại: " + catalogCode));
+                    }
 
                     OrderServiceDtl osd = new OrderServiceDtl();
                     osd.setCode(generateOrderServiceDtlCode());
                     osd.setOrderDetail(detail);
-                    osd.setServiceCatalogCode(serviceReq.serviceCatalogCode());
+                    osd.setServiceCatalogCode(catalogCode);
                     if (Boolean.TRUE.equals(serviceReq.adjustedPriceFlag())) {
                         osd.setAdjustedPrice(serviceReq.adjustedPrice());
                         osd.setAdjustedPriceFlag(true);
@@ -281,14 +289,76 @@ public class OrderServiceImpl implements OrderService {
 
     public String generateOrderCode() {
         String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyyyy"));
-        long count = orderRepository.countByDate(LocalDate.now()) + 1;
-        return "O" + datePart + "-" + String.format("%03d", count);
+        String dayKey = "O" + datePart;
+        long number = orderRepository.allocateNextOrderNumber(dayKey);
+        return dayKey + "-" + String.format("%03d", number);
+    }
+
+    // New services keep their sale price in adjusted_price, independently of the adjustment flag.
+    // Accept the stored SI_ code as well, so editing an invoice preserves its service identity.
+    private String resolveServiceCode(String catalogCode, String serviceItemId, BigDecimal price) {
+        return resolveServiceCode(catalogCode, serviceItemId, price, Set.of());
+    }
+
+    private String resolveServiceCode(String catalogCode, String serviceItemId, BigDecimal price,
+            Set<String> retainedCodes) {
+        boolean hasCatalog = catalogCode != null && !catalogCode.isBlank();
+        boolean hasItem = serviceItemId != null && !serviceItemId.isBlank();
+        String itemId = hasItem ? serviceItemId.trim() : null;
+        if (hasCatalog && catalogCode.startsWith("SI_")) {
+            String storedId = catalogCode.substring(3);
+            if (hasItem && !storedId.equalsIgnoreCase(itemId)) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "Mã dịch vụ không khớp");
+            }
+            itemId = storedId;
+        } else if (hasCatalog) {
+            if (hasItem) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "Chỉ chọn một nguồn dịch vụ");
+            }
+            return catalogCode;
+        }
+        if (itemId == null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Phải cung cấp serviceCatalogCode hoặc serviceItemId cho mỗi dịch vụ");
+        }
+        UUID id;
+        try {
+            id = UUID.fromString(itemId);
+            if (!id.toString().equalsIgnoreCase(itemId)) {
+                throw new IllegalArgumentException("Invalid UUID");
+            }
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Mã dịch vụ mới không hợp lệ");
+        }
+        var item = serviceItemRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(HttpStatus.BAD_REQUEST, "Dịch vụ mới không tồn tại hoặc đã ẩn"));
+        // Hiding a definition must not prevent editing an invoice that already sold it.
+        // The exception is scoped to active lines on this owned detail, never new additions.
+        if (!retainedCodes.contains("SI_" + id)
+                && (!item.isActive() || Boolean.TRUE.equals(item.getDeleteFlag()))) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Dịch vụ mới không tồn tại hoặc đã ẩn");
+        }
+        if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Dịch vụ mới phải có giá lớn hơn 0");
+        }
+        return "SI_" + item.getId();
     }
 
     public String generateOrderDetailCode() {
         String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyyyy"));
-        long count = orderDetailRepository.countByDay(LocalDate.now()) + 1;
-        return "OD-" + datePart + "-" + String.format("%03d", count);
+        String prefix = "OD-" + datePart;
+        long number = orderDetailRepository.allocateNextDetailNumber("D" + datePart, prefix);
+        return prefix + "-" + String.format("%03d", number);
+    }
+
+    private void validateUniqueNewServiceCodes(List<String> codes) {
+        Set<String> seen = new HashSet<>();
+        for (String code : codes) {
+            if (code.startsWith("SI_") && !seen.add(code)) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST,
+                        "Dịch vụ mới bị trùng trong cùng một xe; hãy cập nhật số lượng");
+            }
+        }
     }
 
     public String generateOrderServiceDtlCode() {
@@ -432,10 +502,16 @@ public class OrderServiceImpl implements OrderService {
 
                 Map<String, OrderServiceDtl> existingMap = existingServices.stream()
                         .collect(Collectors.toMap(OrderServiceDtl::getServiceCatalogCode, s -> s));
-
-                Set<String> requestScCodes = detailReq.services().stream()
-                        .map(OrderUpdateRequest.ServiceUpdateRequest::serviceCatalogCode)
+                Set<String> retainedCodes = existingServices.stream()
+                        .map(OrderServiceDtl::getServiceCatalogCode)
                         .collect(Collectors.toSet());
+
+                List<String> resolvedCodes = detailReq.services().stream()
+                        .map(serviceReq -> resolveServiceCode(serviceReq.serviceCatalogCode(),
+                                serviceReq.serviceItemId(), serviceReq.adjustedPrice(), retainedCodes))
+                        .toList();
+                validateUniqueNewServiceCodes(resolvedCodes);
+                Set<String> requestScCodes = new HashSet<>(resolvedCodes);
 
                 // 1. Xoá service không còn trong request
                 Set<String> codesToRemove = new HashSet<>(existingMap.keySet());
@@ -447,14 +523,16 @@ public class OrderServiceImpl implements OrderService {
 
                 // 2. Thêm hoặc cập nhật service trong request
                 for (OrderUpdateRequest.ServiceUpdateRequest serviceReq : detailReq.services()) {
-                    OrderServiceDtl osd = existingMap.get(serviceReq.serviceCatalogCode());
+                    String catalogCode = resolveServiceCode(serviceReq.serviceCatalogCode(),
+                            serviceReq.serviceItemId(), serviceReq.adjustedPrice(), retainedCodes);
+                    OrderServiceDtl osd = existingMap.get(catalogCode);
 
                     if (osd == null) {
                         // Thêm mới
                         osd = OrderServiceDtl.builder()
                                 .code(generateOrderServiceDtlCode())
                                 .orderDetail(detail)
-                                .serviceCatalogCode(serviceReq.serviceCatalogCode())
+                                .serviceCatalogCode(catalogCode)
                                 .build();
                     }
 

@@ -3,11 +3,28 @@
 -- Tạo bảng service_item, quote, quote_item
 -- ============================================================
 
+-- Dynamic categories used by service_item and historical revenue reports.
+CREATE TABLE IF NOT EXISTS service_category (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    code            VARCHAR(255) NOT NULL UNIQUE,
+    name            VARCHAR(255) NOT NULL,
+    description     TEXT,
+    sort_order      INTEGER NOT NULL DEFAULT 0,
+    active          BOOLEAN NOT NULL DEFAULT TRUE,
+    delete_flag     BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by      VARCHAR(100),
+    updated_by      VARCHAR(100),
+    created_at      TIMESTAMP,
+    updated_at      TIMESTAMP,
+    exclusive_key   INTEGER DEFAULT 0
+);
+
 -- ─── service_item ───────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS service_item (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name            VARCHAR(255)   NOT NULL,
     category        VARCHAR(50)    NOT NULL,
+    category_code   VARCHAR(255),
     brand           VARCHAR(100),
     type_detail     VARCHAR(100),
     warranty        VARCHAR(100),
@@ -32,6 +49,24 @@ CREATE TABLE IF NOT EXISTS service_item (
 
 CREATE INDEX IF NOT EXISTS idx_service_item_category ON service_item (category);
 CREATE INDEX IF NOT EXISTS idx_service_item_active   ON service_item (active);
+
+-- Order references keep the public legacy/SI_ code and enforce both parent kinds.
+-- service_item is created here, after order_service_dtl in 01-schema_v4.sql.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'order_service_dtl'::regclass
+                   AND conname = 'fk_order_service_dtl_legacy_catalog') THEN
+        ALTER TABLE order_service_dtl ADD CONSTRAINT fk_order_service_dtl_legacy_catalog
+            FOREIGN KEY (legacy_catalog_code) REFERENCES service_catalog(code) NOT VALID;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'order_service_dtl'::regclass
+                   AND conname = 'fk_order_service_dtl_service_item') THEN
+        ALTER TABLE order_service_dtl ADD CONSTRAINT fk_order_service_dtl_service_item
+            FOREIGN KEY (service_item_id) REFERENCES service_item(id) NOT VALID;
+    END IF;
+END $$;
+ALTER TABLE order_service_dtl VALIDATE CONSTRAINT fk_order_service_dtl_legacy_catalog;
+ALTER TABLE order_service_dtl VALIDATE CONSTRAINT fk_order_service_dtl_service_item;
 
 -- ─── quote ──────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS quote (

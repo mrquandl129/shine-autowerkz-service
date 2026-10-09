@@ -40,8 +40,14 @@ public record OrderUpdateRequest(
 
     public record ServiceUpdateRequest(
             String serviceCatalogCode,
+            String serviceItemId,
             BigDecimal adjustedPrice,
             Boolean adjustedPriceFlag,
             String adjustedPriceReason,
-            Integer quantity) {}
+            Integer quantity) {
+        public ServiceUpdateRequest(String serviceCatalogCode, BigDecimal adjustedPrice,
+                Boolean adjustedPriceFlag, String adjustedPriceReason, Integer quantity) {
+            this(serviceCatalogCode, null, adjustedPrice, adjustedPriceFlag, adjustedPriceReason, quantity);
+        }
+    }
 }

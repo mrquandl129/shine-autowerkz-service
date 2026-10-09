@@ -203,7 +203,11 @@ CREATE TABLE IF NOT EXISTS order_service_dtl
 (
     code                 VARCHAR(20) UNIQUE                         NOT NULL PRIMARY KEY,
     order_detail_code    VARCHAR(20) REFERENCES order_detail (code) NOT NULL,
-    service_catalog_code VARCHAR(20)                                NOT NULL,
+    service_catalog_code VARCHAR(64)                                NOT NULL,
+    legacy_catalog_code  VARCHAR(64) GENERATED ALWAYS AS
+        (CASE WHEN LEFT(service_catalog_code, 3) <> 'SI_' THEN service_catalog_code END) STORED,
+    service_item_id       UUID GENERATED ALWAYS AS
+        (CASE WHEN LEFT(service_catalog_code, 3) = 'SI_' THEN SUBSTRING(service_catalog_code FROM 4)::UUID END) STORED,
     delete_flag          BOOLEAN   DEFAULT FALSE,
     created_by           VARCHAR(50),
     updated_by           VARCHAR(50),

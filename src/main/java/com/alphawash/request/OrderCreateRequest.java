@@ -38,8 +38,14 @@ public record OrderCreateRequest(
 
     public record ServiceCreateRequest(
             String serviceCatalogCode,
+            String serviceItemId,
             BigDecimal adjustedPrice,
             Boolean adjustedPriceFlag,
             String adjustedPriceReason,
-            Integer quantity) {}
+            Integer quantity) {
+        public ServiceCreateRequest(String serviceCatalogCode, BigDecimal adjustedPrice,
+                Boolean adjustedPriceFlag, String adjustedPriceReason, Integer quantity) {
+            this(serviceCatalogCode, null, adjustedPrice, adjustedPriceFlag, adjustedPriceReason, quantity);
+        }
+    }
 }

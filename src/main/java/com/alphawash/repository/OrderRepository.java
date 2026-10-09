@@ -89,7 +89,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "    sc.id AS service_catalog_id,              \n"
                     + "    sc.code AS service_catalog_code,          \n"
                     + "    sc.price,                                 \n"
-                    + "    sc.size AS service_catalog_size           \n"
+                    + "    sc.size AS service_catalog_size,          \n"
+                    + "    osd.service_catalog_code AS osd_catalog_code \n"
                     + "\n"
                     + "FROM orders o\n"
                     + "LEFT JOIN customer c ON c.id = o.customer_id\n"
@@ -157,7 +158,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "    sc.id AS service_catalog_id,\n"
                     + "    sc.code AS service_catalog_code,\n"
                     + "    sc.price,\n"
-                    + "    sc.size AS service_catalog_size\n"
+                    + "    sc.size AS service_catalog_size,\n"
+                    + "    osd.service_catalog_code AS osd_catalog_code\n"
                     + "\n"
                     + "FROM orders o\n"
                     + "LEFT JOIN customer c ON c.id = o.customer_id\n"
@@ -225,7 +227,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "    sc.id AS service_catalog_id,\n"
                     + "    sc.code AS service_catalog_code,\n"
                     + "    sc.price,\n"
-                    + "    sc.size AS service_catalog_size\n"
+                    + "    sc.size AS service_catalog_size,\n"
+                    + "    osd.service_catalog_code AS osd_catalog_code\n"
                     + "\n"
                     + "FROM orders o\n"
                     + "LEFT JOIN customer c ON c.id = o.customer_id\n"
@@ -248,6 +251,21 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             value = "SELECT COUNT(*) FROM orders WHERE DATE(created_at) = :date AND delete_flag = false",
             nativeQuery = true)
     long countByDate(@Param("date") LocalDate date);
+
+    // Reserve codes atomically, including cancelled orders and imported rows whose
+    // created_at differs from their code date. The namespace fits daily_sequence VARCHAR(10).
+    @Query(value = """
+            WITH allocated AS (
+                INSERT INTO daily_sequence(date_code, current_number)
+                SELECT :dayKey, COALESCE(MAX(SPLIT_PART(code, '-', 2)::INTEGER), 0) + 1
+                FROM orders WHERE code ~ ('^' || :dayKey || '-[0-9]+$')
+                ON CONFLICT (date_code) DO UPDATE
+                    SET current_number = GREATEST(daily_sequence.current_number + 1, EXCLUDED.current_number)
+                RETURNING current_number
+            )
+            SELECT current_number FROM allocated
+            """, nativeQuery = true)
+    long allocateNextOrderNumber(@Param("dayKey") String dayKey);
 
     @Query(value = "SELECT COUNT(*) FROM orders WHERE delete_flag = false", nativeQuery = true)
     long countAllOrdersForPaging();
@@ -303,7 +321,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "    sc.id AS service_catalog_id,              \n"
                     + "    sc.code AS service_catalog_code,          \n"
                     + "    sc.price,                                 \n"
-                    + "    sc.size AS service_catalog_size           \n"
+                    + "    sc.size AS service_catalog_size,          \n"
+                    + "    osd.service_catalog_code AS osd_catalog_code \n"
                     + "\n"
                     + "FROM orders o\n"
                     + "LEFT JOIN customer c ON c.id = o.customer_id\n"

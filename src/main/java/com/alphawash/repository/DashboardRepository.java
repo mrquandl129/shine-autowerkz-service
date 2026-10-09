@@ -87,19 +87,30 @@ public class DashboardRepository {
     public List<CategoryRevenue> getRevenueByCategory(LocalDate start, LocalDate end) {
         String sql =
                 """
-            SELECT COALESCE(st.service_type_name, 'Khác') as category,
-                   COALESCE(SUM(sc.price * osd.quantity), 0) as revenue,
+            SELECT CASE WHEN si.id IS NOT NULL
+                        THEN COALESCE(cat.name, si.category_code, si.category, 'Khác')
+                        ELSE COALESCE(st.service_type_name, 'Khác') END as category,
+                   COALESCE(SUM(
+                       CASE WHEN si.id IS NOT NULL
+                            THEN osd.adjusted_price * osd.quantity
+                            ELSE sc.price * osd.quantity END
+                   ), 0) as revenue,
                    COUNT(*) as cnt
             FROM orders o
-            JOIN order_detail od ON od.order_code = o.code
-            JOIN order_service_dtl osd ON osd.order_detail_code = od.code
-            JOIN service_catalog sc ON sc.code = osd.service_catalog_code
-            JOIN service s ON s.code = sc.service_code
+            JOIN order_detail od ON od.order_code = o.code AND od.delete_flag = false
+            JOIN order_service_dtl osd ON osd.order_detail_code = od.code AND osd.delete_flag = false
+            LEFT JOIN service_item si ON osd.service_catalog_code = 'SI_' || CAST(si.id AS text)
+            LEFT JOIN service_category cat ON cat.code = COALESCE(si.category_code, si.category)
+            LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code
+            LEFT JOIN service s ON s.code = sc.service_code
             LEFT JOIN service_type st ON st.code = s.service_type_code
             WHERE o.delete_flag = false
+              AND (si.id IS NOT NULL OR s.code IS NOT NULL)
               AND DATE(o.date) BETWEEN :p_start_date AND :p_end_date
               AND UPPER(COALESCE(o.payment_status, '')) = 'DONE'
-            GROUP BY st.service_type_name
+            GROUP BY CASE WHEN si.id IS NOT NULL
+                          THEN COALESCE(cat.name, si.category_code, si.category, 'Khác')
+                          ELSE COALESCE(st.service_type_name, 'Khác') END
             ORDER BY revenue DESC
             """;
 
@@ -202,14 +213,17 @@ public class DashboardRepository {
         String sql =
                 """
             SELECT COALESCE(SUM(
-                CASE WHEN osd.adjusted_price_flag = true THEN osd.adjusted_price * osd.quantity
+                CASE WHEN si.id IS NOT NULL OR osd.adjusted_price_flag = true
+                     THEN osd.adjusted_price * osd.quantity
                      ELSE sc.price * osd.quantity END
             ), 0) as total
             FROM orders o
-            JOIN order_detail od ON od.order_code = o.code
-            JOIN order_service_dtl osd ON osd.order_detail_code = od.code
-            JOIN service_catalog sc ON sc.code = osd.service_catalog_code
+            JOIN order_detail od ON od.order_code = o.code AND od.delete_flag = false
+            JOIN order_service_dtl osd ON osd.order_detail_code = od.code AND osd.delete_flag = false
+            LEFT JOIN service_item si ON osd.service_catalog_code = 'SI_' || CAST(si.id AS text)
+            LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code
             WHERE o.delete_flag = false
+              AND (si.id IS NOT NULL OR sc.code IS NOT NULL)
               AND DATE(o.date) BETWEEN :p_start_date AND :p_end_date
               AND UPPER(COALESCE(o.payment_status, '')) = 'DONE'
             """;
@@ -352,21 +366,26 @@ public class DashboardRepository {
     public List<ServiceStat> getTopServicesByCount(LocalDate start, LocalDate end, int limit) {
         String sql =
                 """
-            SELECT s.service_name, s.code,
+            SELECT COALESCE(si.name, s.service_name) as service_name,
+                   CASE WHEN si.id IS NOT NULL THEN osd.service_catalog_code ELSE s.code END as code,
                    COUNT(*) as cnt,
                    COALESCE(SUM(
-                       CASE WHEN osd.adjusted_price_flag = true THEN osd.adjusted_price * osd.quantity
+                       CASE WHEN si.id IS NOT NULL OR osd.adjusted_price_flag = true
+                            THEN osd.adjusted_price * osd.quantity
                             ELSE sc.price * osd.quantity END
                    ), 0) as revenue
             FROM orders o
-            JOIN order_detail od ON od.order_code = o.code
-            JOIN order_service_dtl osd ON osd.order_detail_code = od.code
-            JOIN service_catalog sc ON sc.code = osd.service_catalog_code
-            JOIN service s ON s.code = sc.service_code
+            JOIN order_detail od ON od.order_code = o.code AND od.delete_flag = false
+            JOIN order_service_dtl osd ON osd.order_detail_code = od.code AND osd.delete_flag = false
+            LEFT JOIN service_item si ON osd.service_catalog_code = 'SI_' || CAST(si.id AS text)
+            LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code
+            LEFT JOIN service s ON s.code = sc.service_code
             WHERE o.delete_flag = false
+              AND (si.id IS NOT NULL OR s.code IS NOT NULL)
               AND DATE(o.date) BETWEEN :p_start_date AND :p_end_date
               AND UPPER(COALESCE(o.payment_status, '')) = 'DONE'
-            GROUP BY s.code, s.service_name
+            GROUP BY COALESCE(si.name, s.service_name),
+                     CASE WHEN si.id IS NOT NULL THEN osd.service_catalog_code ELSE s.code END
             ORDER BY cnt DESC
             LIMIT :limit
             """;
@@ -399,21 +418,26 @@ public class DashboardRepository {
     public List<ServiceStat> getTopServicesByRevenue(LocalDate start, LocalDate end, int limit) {
         String sql =
                 """
-            SELECT s.service_name, s.code,
+            SELECT COALESCE(si.name, s.service_name) as service_name,
+                   CASE WHEN si.id IS NOT NULL THEN osd.service_catalog_code ELSE s.code END as code,
                    COUNT(*) as cnt,
                    COALESCE(SUM(
-                       CASE WHEN osd.adjusted_price_flag = true THEN osd.adjusted_price * osd.quantity
+                       CASE WHEN si.id IS NOT NULL OR osd.adjusted_price_flag = true
+                            THEN osd.adjusted_price * osd.quantity
                             ELSE sc.price * osd.quantity END
                    ), 0) as revenue
             FROM orders o
-            JOIN order_detail od ON od.order_code = o.code
-            JOIN order_service_dtl osd ON osd.order_detail_code = od.code
-            JOIN service_catalog sc ON sc.code = osd.service_catalog_code
-            JOIN service s ON s.code = sc.service_code
+            JOIN order_detail od ON od.order_code = o.code AND od.delete_flag = false
+            JOIN order_service_dtl osd ON osd.order_detail_code = od.code AND osd.delete_flag = false
+            LEFT JOIN service_item si ON osd.service_catalog_code = 'SI_' || CAST(si.id AS text)
+            LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code
+            LEFT JOIN service s ON s.code = sc.service_code
             WHERE o.delete_flag = false
+              AND (si.id IS NOT NULL OR s.code IS NOT NULL)
               AND DATE(o.date) BETWEEN :p_start_date AND :p_end_date
               AND UPPER(COALESCE(o.payment_status, '')) = 'DONE'
-            GROUP BY s.code, s.service_name
+            GROUP BY COALESCE(si.name, s.service_name),
+                     CASE WHEN si.id IS NOT NULL THEN osd.service_catalog_code ELSE s.code END
             ORDER BY revenue DESC
             LIMIT :limit
             """;
