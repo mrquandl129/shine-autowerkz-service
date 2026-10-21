@@ -35,6 +35,9 @@ public class ModelServiceImpl implements ModelService {
     @Override
     public ModelDto create(ModelDto dto) {
         Brand brand = brandRepository.findById(dto.getBrandId()).orElseThrow();
+        if (dto.getCode() == null || dto.getCode().isBlank()) {
+            dto.setCode(modelRepository.generateModelCode());
+        }
         Model model = converter.toEntity(dto);
         model.setBrand(brand);
         return converter.toDto(modelRepository.save(model));

@@ -5,6 +5,7 @@ import static com.alphawash.constant.Constant.API_AUTH;
 import static com.alphawash.constant.Constant.API_SERVICE_CATEGORIES;
 
 import com.alphawash.util.JwtUtil;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
@@ -45,7 +46,11 @@ public class SecurityConfig {
             throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> {})
-                .authorizeHttpRequests(auth -> auth.requestMatchers(API_AUTH + "/**")
+                .authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.ERROR)
+                        .permitAll()
+                        .requestMatchers("/error")
+                        .permitAll()
+                        .requestMatchers(API_AUTH + "/**")
                         .permitAll()
                         .requestMatchers(
                                 "/swagger-ui/**",
