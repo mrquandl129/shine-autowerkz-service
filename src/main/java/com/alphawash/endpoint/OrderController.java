@@ -29,8 +29,14 @@ public class OrderController {
             description =
                     "Returns a paginated list of orders including customer, vehicle, service, and employee details")
     public ResponseEntity<ApiResponse<PageResponse<OrderFullDto>>> getOrders(
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success(orderService.getOrdersPaged(page, size)));
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String dateFrom,
+            @RequestParam(required = false) String dateTo,
+            @RequestParam(required = false) String sort) {
+        return ResponseEntity.ok(
+                ApiResponse.success(orderService.getOrdersPaged(page, size, search, dateFrom, dateTo, sort)));
     }
 
     @GetMapping(Constant.CODE_PATH_PARAMETER)

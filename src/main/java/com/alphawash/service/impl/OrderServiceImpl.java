@@ -77,13 +77,20 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public PageResponse<OrderFullDto> getOrdersPaged(int page, int size) {
+    public PageResponse<OrderFullDto> getOrdersPaged(
+            int page, int size, String search, String dateFrom, String dateTo, String sort) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
         int offset = safePage * safeSize;
-        List<Object[]> rawData = orderRepository.getAllOrderRawPaged(safeSize, offset);
+        String searchPattern =
+                search == null || search.isBlank() ? "" : "%" + search.trim().toLowerCase() + "%";
+        String from = dateFrom == null ? "" : dateFrom.trim();
+        String to = dateTo == null ? "" : dateTo.trim();
+        String safeSort = sort == null ? "" : sort.trim();
+        List<Object[]> rawData =
+                orderRepository.getAllOrderRawPaged(safeSize, offset, searchPattern, from, to, safeSort);
         List<OrderFullDto> orders = orderConverter.mapToOrderFullDto(rawData, employeeRepository);
-        long totalElements = orderRepository.countAllOrdersForPaging();
+        long totalElements = orderRepository.countOrdersForPaging(searchPattern, from, to);
         int totalPages = (int) Math.ceil((double) totalElements / safeSize);
         return PageResponse.<OrderFullDto>builder()
                 .content(orders)

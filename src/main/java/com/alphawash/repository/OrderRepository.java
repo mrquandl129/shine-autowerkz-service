@@ -267,8 +267,50 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             """, nativeQuery = true)
     long allocateNextOrderNumber(@Param("dayKey") String dayKey);
 
-    @Query(value = "SELECT COUNT(*) FROM orders WHERE delete_flag = false", nativeQuery = true)
-    long countAllOrdersForPaging();
+    // Shared WHERE clause for the order list: soft-delete, optional date range and
+    // optional search (:search is a lowercased "%term%" pattern or empty string).
+    String ORDER_LIST_FILTER = """
+            o2.delete_flag = false
+              AND (CAST(NULLIF(:dateFrom, '') AS date) IS NULL OR CAST(o2.date AS date) >= CAST(NULLIF(:dateFrom, '') AS date))
+              AND (CAST(NULLIF(:dateTo, '') AS date) IS NULL OR CAST(o2.date AS date) <= CAST(NULLIF(:dateTo, '') AS date))
+              AND (:search = ''
+                   OR LOWER(COALESCE(c2.customer_name, '')) LIKE :search
+                   OR EXISTS (
+                       SELECT 1 FROM order_detail od2
+                       JOIN vehicle v2 ON v2.id = od2.vehicle_id
+                       LEFT JOIN brands b2 ON b2.code = v2.brand_code
+                       LEFT JOIN model m2 ON m2.code = v2.model_code
+                       LEFT JOIN order_service_dtl osd2 ON osd2.order_detail_code = od2.code AND osd2.delete_flag = false
+                       LEFT JOIN service_catalog sc2 ON sc2.code = osd2.service_catalog_code
+                       LEFT JOIN service s2 ON s2.code = sc2.service_code
+                       WHERE od2.order_code = o2.code AND od2.delete_flag = false
+                         AND (LOWER(COALESCE(v2.license_plate, '')) LIKE :search
+                              OR LOWER(COALESCE(b2.brand_name, '')) LIKE :search
+                              OR LOWER(COALESCE(m2.model_name, '')) LIKE :search
+                              OR LOWER(COALESCE(s2.service_name, '')) LIKE :search)))
+            """;
+
+    // :sort = 'payment' (done-but-unpaid first, then unpaid), 'time' (check-in desc), else newest first.
+    String ORDER_LIST_SORT = """
+            CASE WHEN :sort = 'payment' THEN
+                CASE WHEN o2.payment_status IN ('PENDING', 'PROCESSING', 'UNPAID')
+                      AND EXISTS (SELECT 1 FROM order_detail od3
+                                  WHERE od3.order_code = o2.code AND od3.delete_flag = false AND od3.status = 'DONE')
+                     THEN 0
+                     WHEN o2.payment_status IN ('PENDING', 'PROCESSING', 'UNPAID') THEN 1
+                     ELSE 2 END
+            ELSE 0 END,
+            CASE WHEN :sort IN ('payment', 'time')
+                 THEN CAST(o2.date AS date) + COALESCE(o2.checkin_time, TIME '00:00') END DESC NULLS LAST,
+            o2.created_at DESC
+            """;
+
+    @Query(
+            value = "SELECT COUNT(*) FROM orders o2 LEFT JOIN customer c2 ON c2.id = o2.customer_id WHERE "
+                    + ORDER_LIST_FILTER,
+            nativeQuery = true)
+    long countOrdersForPaging(
+            @Param("search") String search, @Param("dateFrom") String dateFrom, @Param("dateTo") String dateTo);
 
     @Query(
             value = "SELECT \n"
@@ -334,11 +376,20 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                     + "LEFT JOIN service_catalog sc ON sc.code = osd.service_catalog_code AND sc.delete_flag = false\n"
                     + "LEFT JOIN service s ON s.code = sc.service_code AND s.delete_flag = false\n"
                     + "\n"
-                    + "WHERE o.code IN (\n"
-                    + "    SELECT code FROM orders WHERE delete_flag = false ORDER BY created_at DESC LIMIT :limit OFFSET :offset\n"
-                    + ")\n"
-                    + "  AND o.delete_flag = false AND od.delete_flag = false\n"
-                    + "ORDER BY o.created_at DESC",
+                    + "JOIN (\n"
+                    + "    SELECT o2.code, ROW_NUMBER() OVER (ORDER BY " + ORDER_LIST_SORT + ") AS rn\n"
+                    + "    FROM orders o2 LEFT JOIN customer c2 ON c2.id = o2.customer_id\n"
+                    + "    WHERE " + ORDER_LIST_FILTER + "\n"
+                    + "    ORDER BY rn LIMIT :limit OFFSET :offset\n"
+                    + ") paged ON paged.code = o.code\n"
+                    + "WHERE o.delete_flag = false AND od.delete_flag = false\n"
+                    + "ORDER BY paged.rn",
             nativeQuery = true)
-    List<Object[]> getAllOrderRawPaged(@Param("limit") int limit, @Param("offset") int offset);
+    List<Object[]> getAllOrderRawPaged(
+            @Param("limit") int limit,
+            @Param("offset") int offset,
+            @Param("search") String search,
+            @Param("dateFrom") String dateFrom,
+            @Param("dateTo") String dateTo,
+            @Param("sort") String sort);
 }
