@@ -14,6 +14,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -115,5 +116,24 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Object>> handleResponseStatus(ResponseStatusException ex) {
         String message = ex.getReason() != null ? ex.getReason() : "Request failed";
         return ResponseEntity.status(ex.getStatusCode()).body(ApiResponse.error(message));
+    }
+
+    /**
+     * Giữ nguyên status của các lỗi chuẩn Spring MVC (sai method, 404, sai media type...).
+     */
+    @ExceptionHandler(ErrorResponseException.class)
+    public ResponseEntity<ApiResponse<Object>> handleErrorResponse(ErrorResponseException ex) {
+        String detail = ex.getBody().getDetail();
+        return ResponseEntity.status(ex.getStatusCode())
+                .body(ApiResponse.error(detail != null ? detail : "Request failed"));
+    }
+
+    /**
+     * Fallback cho mọi lỗi chưa được xử lý — trả JSON 500 thống nhất, không lộ chi tiết nội bộ.
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Object>> handleUnexpected(Exception ex) {
+        log.error("Unhandled exception", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ApiResponse.error("Internal server error"));
     }
 }
