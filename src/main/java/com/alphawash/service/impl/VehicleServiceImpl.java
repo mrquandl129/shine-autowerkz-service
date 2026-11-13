@@ -279,8 +279,14 @@ public class VehicleServiceImpl implements VehicleService {
                         () -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy xe với id: " + vehicleId));
 
         if (vehicle.getCustomer() != null) {
+            // Đã thuộc đúng khách này (VD: bấm liên kết 2 lần, hoặc sửa lại hoá đơn cũ) → không lỗi.
+            if (vehicle.getCustomer().getId().equals(customerId)) {
+                return VehicleConverter.INSTANCE.toDto(vehicle);
+            }
             throw new BusinessException(
-                    HttpStatus.CONFLICT, "Xe đã có chủ sở hữu, vui lòng dùng chức năng chuyển quyền sở hữu");
+                    HttpStatus.CONFLICT,
+                    "Xe đã thuộc khách hàng " + vehicle.getCustomer().getCustomerName()
+                            + ", vui lòng dùng chức năng chuyển quyền sở hữu");
         }
 
         Customer customer = customerRepository

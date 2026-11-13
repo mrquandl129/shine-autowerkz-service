@@ -120,10 +120,14 @@ public class CustomerServiceImpl implements CustomerService {
                     customerRepository.findCustomerWithVehicleByPhoneLike(searchTerm + "%");
             List<CustomerVehicleFlatDto> plateResults =
                     customerRepository.findCustomerWithVehicleByLicensePlateLike(searchTerm + "%");
+            // Khách chỉ có Zalo (không SĐT): tìm theo họ tên / tên Zalo / Zalo ID.
+            List<CustomerVehicleFlatDto> nameResults =
+                    customerRepository.findCustomerWithVehicleByNameOrZalo(phoneOrLicensePlate.trim());
 
             flatList = new ArrayList<>();
             flatList.addAll(phoneResults);
             flatList.addAll(plateResults);
+            flatList.addAll(nameResults);
             flatList = new ArrayList<>(flatList.stream()
                     .collect(Collectors.toMap(
                             dto -> dto.getId() + "_" + dto.getLicensePlate(),
@@ -138,6 +142,8 @@ public class CustomerServiceImpl implements CustomerService {
 
         Map<UUID, List<CustomerVehicleFlatDto>> groupedByCustomer =
                 flatList.stream().collect(Collectors.groupingBy(CustomerVehicleFlatDto::getId));
+        Map<UUID, Customer> customersById = customerRepository.findAllById(groupedByCustomer.keySet()).stream()
+                .collect(Collectors.toMap(Customer::getId, c -> c));
 
         return groupedByCustomer.values().stream()
                 .map(customerData -> {
@@ -158,10 +164,13 @@ public class CustomerServiceImpl implements CustomerService {
                             .distinct()
                             .collect(Collectors.toList());
 
+                    Customer customer = customersById.get(first.getId());
                     return CustomerVehicleResponse.builder()
                             .id(first.getId())
                             .name(first.getCustomerName())
                             .phone(first.getPhone())
+                            .zaloName(customer != null ? customer.getZaloName() : null)
+                            .zaloContact(customer != null ? customer.getZaloContact() : null)
                             .vehicles(vehicles)
                             .build();
                 })
@@ -203,6 +212,8 @@ public class CustomerServiceImpl implements CustomerService {
                 .id(customer.getId())
                 .name(customer.getCustomerName())
                 .phone(customer.getPhone())
+                .zaloName(customer.getZaloName())
+                .zaloContact(customer.getZaloContact())
                 .email(customer.getEmail())
                 .gender(customer.getGender())
                 .birthday(customer.getBirthday())
@@ -258,18 +269,22 @@ public class CustomerServiceImpl implements CustomerService {
         if (StringUtils.isNullOrBlank(request.name())) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Tên khách hàng không được để trống");
         }
-        if (StringUtils.isNullOrBlank(request.phone())) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Số điện thoại không được để trống");
-        }
+        String phone = normalizePhone(request.phone());
+        String zaloName = blankToNull(request.zaloName());
+        String zaloContact = blankToNull(request.zaloContact());
+        requireContact(phone, zaloName, zaloContact);
 
-        customerRepository.findByPhone(request.phone().trim()).ifPresent(existing -> {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT, "Khách hàng đã tồn tại trong hệ thống: " + request.phone());
-        });
+        if (phone != null) {
+            customerRepository.findByPhone(phone).ifPresent(existing -> {
+                throw new BusinessException(HttpStatus.CONFLICT, "Khách hàng đã tồn tại trong hệ thống: " + phone);
+            });
+        }
 
         Customer customer = Customer.builder()
                 .customerName(request.name().trim())
-                .phone(request.phone().trim())
+                .phone(phone)
+                .zaloName(zaloName)
+                .zaloContact(zaloContact)
                 .email(
                         StringUtils.isNullOrBlank(request.email())
                                 ? null
@@ -300,15 +315,25 @@ public class CustomerServiceImpl implements CustomerService {
                 .orElseThrow(
                         () -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy khách hàng với id: " + id));
 
-        if (StringUtils.isNotNullOrBlank(request.phone())
-                && !request.phone().trim().equals(existing.getPhone())) {
-            customerRepository.findByPhone(request.phone().trim()).ifPresent(duplicate -> {
-                if (!duplicate.getId().equals(id)) {
-                    throw new BusinessException(HttpStatus.CONFLICT, "Số điện thoại đã tồn tại: " + request.phone());
-                }
-            });
-            existing.setPhone(request.phone().trim());
+        // null = giữ nguyên; chuỗi rỗng = xoá (khách chỉ liên hệ qua Zalo).
+        if (request.phone() != null) {
+            String phone = normalizePhone(request.phone());
+            if (phone != null && !phone.equals(existing.getPhone())) {
+                customerRepository.findByPhone(phone).ifPresent(duplicate -> {
+                    if (!duplicate.getId().equals(id)) {
+                        throw new BusinessException(HttpStatus.CONFLICT, "Số điện thoại đã tồn tại: " + phone);
+                    }
+                });
+            }
+            existing.setPhone(phone);
         }
+        if (request.zaloName() != null) {
+            existing.setZaloName(blankToNull(request.zaloName()));
+        }
+        if (request.zaloContact() != null) {
+            existing.setZaloContact(blankToNull(request.zaloContact()));
+        }
+        requireContact(existing.getPhone(), existing.getZaloName(), existing.getZaloContact());
 
         if (StringUtils.isNotNullOrBlank(request.name())) {
             existing.setCustomerName(request.name().trim());
@@ -430,6 +455,38 @@ public class CustomerServiceImpl implements CustomerService {
 
     // --- Helpers ---
 
+    /** Bỏ khoảng trắng, dấu chấm, gạch; "+84" → "0". Rỗng → null. Sai định dạng → 400. */
+    private static String normalizePhone(String raw) {
+        if (StringUtils.isNullOrBlank(raw)) {
+            return null;
+        }
+        String digits = raw.replaceAll("[\\s.\\-()]", "");
+        if (digits.startsWith("+84")) {
+            digits = "0" + digits.substring(3);
+        }
+        if (!digits.matches(RegexConstant.PHONE_REGEX)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Số điện thoại không hợp lệ: " + raw);
+        }
+        return digits;
+    }
+
+    /** Khách hàng phải có ít nhất một kênh liên hệ: SĐT hoặc Zalo. */
+    private static void requireContact(String phone, String zaloName, String zaloContact) {
+        if (phone == null && zaloName == null && zaloContact == null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Khách hàng cần có số điện thoại hoặc thông tin Zalo");
+        }
+    }
+
+    private static String blankToNull(String value) {
+        return StringUtils.isNullOrBlank(value) ? null : value.trim();
+    }
+
+    private static String joinZalo(String zaloName, String zaloContact) {
+        if (zaloName == null) return zaloContact;
+        if (zaloContact == null) return zaloName;
+        return zaloName + " (" + zaloContact + ")";
+    }
+
     private List<CustomerListItemResponse> enrichRows(List<CustomerListRepository.Row> rows) {
         if (rows.isEmpty()) {
             return List.of();
@@ -443,6 +500,8 @@ public class CustomerServiceImpl implements CustomerService {
                         .id(r.id())
                         .name(r.customerName())
                         .phone(r.phone())
+                        .zaloName(r.zaloName())
+                        .zaloContact(r.zaloContact())
                         .email(r.email())
                         .avatarUrl(r.avatarUrl())
                         .vehicles(vehiclesByCustomer.getOrDefault(r.id(), List.of()))
@@ -473,6 +532,8 @@ public class CustomerServiceImpl implements CustomerService {
                             .id(c.getId())
                             .name(c.getCustomerName())
                             .phone(c.getPhone())
+                            .zaloName(c.getZaloName())
+                            .zaloContact(c.getZaloContact())
                             .email(c.getEmail())
                             .avatarUrl(c.getAvatarUrl())
                             .vehicles(vehicles)
@@ -648,13 +709,15 @@ public class CustomerServiceImpl implements CustomerService {
         StringBuilder sb = new StringBuilder();
         sb.append('﻿');
         sb.append(
-                "ID,Ten khach hang,So dien thoai,Email,So xe,Bien so xe,Tong luot ghe,Tong chi tieu,Lan ghe cuoi,Nhan,Trang thai,Ngay tao\n");
+                "ID,Ten khach hang,So dien thoai,Zalo,Email,So xe,Bien so xe,Tong luot ghe,Tong chi tieu,Lan ghe cuoi,Nhan,Trang thai,Ngay tao\n");
         for (CustomerListItemResponse it : items) {
             sb.append(csvEscape(it.getId() != null ? it.getId().toString() : ""))
                     .append(',')
                     .append(csvEscape(it.getName()))
                     .append(',')
                     .append(csvEscape(it.getPhone()))
+                    .append(',')
+                    .append(csvEscape(joinZalo(it.getZaloName(), it.getZaloContact())))
                     .append(',')
                     .append(csvEscape(it.getEmail()))
                     .append(',')

@@ -7,6 +7,8 @@ import java.time.LocalDate;
 public record CustomerCreateRequest(
         @JsonAlias("customerName") String name,
         String phone,
+        String zaloName,
+        String zaloContact,
         String email,
         CustomerGender gender,
         LocalDate birthday,

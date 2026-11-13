@@ -14,5 +14,7 @@ public class CustomerVehicleResponse {
     private UUID id;
     private String name;
     private String phone;
+    private String zaloName;
+    private String zaloContact;
     List<CustomerVehicleDto> vehicles;
 }

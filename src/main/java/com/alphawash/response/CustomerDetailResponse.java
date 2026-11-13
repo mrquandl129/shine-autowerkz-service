@@ -22,6 +22,8 @@ public class CustomerDetailResponse {
     private UUID id;
     private String name;
     private String phone;
+    private String zaloName;
+    private String zaloContact;
     private String email;
     private CustomerGender gender;
     private LocalDate birthday;

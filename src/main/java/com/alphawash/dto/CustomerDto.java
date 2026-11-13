@@ -14,6 +14,8 @@ public class CustomerDto {
     private UUID id;
     private String customerName;
     private String phone;
+    private String zaloName;
+    private String zaloContact;
     private String note;
     private String email;
     private CustomerGender gender;
