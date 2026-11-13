@@ -49,6 +49,24 @@ public class Employee extends BaseEntity {
     @Column(name = "work_status")
     private String workStatus;
 
+    /** Chức vụ — mã trong EmployeePosition (VD: TECHNICIAN, MANAGER). */
+    @Column(name = "position", length = 50)
+    private String position;
+
+    /** Loại hình làm việc — FULL_TIME, PROBATION, PART_TIME, INTERN. */
+    @Column(name = "employment_type", length = 30)
+    private String employmentType;
+
+    @Column(name = "email", length = 150)
+    private String email;
+
+    @Column(name = "resign_date")
+    private LocalDate resignDate;
+
+    /** Link hồ sơ nhân viên trên Google Drive / Sheet. */
+    @Column(name = "profile_url", length = 500)
+    private String profileUrl;
+
     @Column(columnDefinition = "TEXT")
     private String note;
 }

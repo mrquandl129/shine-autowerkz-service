@@ -20,5 +20,10 @@ public class EmployeeDto {
     private String identityNumber;
     private LocalDate joinDate;
     private String workStatus;
+    private String position;
+    private String employmentType;
+    private String email;
+    private LocalDate resignDate;
+    private String profileUrl;
     private String note;
 }
