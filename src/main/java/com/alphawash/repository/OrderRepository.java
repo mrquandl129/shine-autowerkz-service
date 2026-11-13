@@ -283,11 +283,13 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
                        LEFT JOIN order_service_dtl osd2 ON osd2.order_detail_code = od2.code AND osd2.delete_flag = false
                        LEFT JOIN service_catalog sc2 ON sc2.code = osd2.service_catalog_code
                        LEFT JOIN service s2 ON s2.code = sc2.service_code
+                       LEFT JOIN service_item si2 ON osd2.service_catalog_code = 'SI_' || CAST(si2.id AS text)
                        WHERE od2.order_code = o2.code AND od2.delete_flag = false
                          AND (LOWER(COALESCE(v2.license_plate, '')) LIKE :search
                               OR LOWER(COALESCE(b2.brand_name, '')) LIKE :search
                               OR LOWER(COALESCE(m2.model_name, '')) LIKE :search
-                              OR LOWER(COALESCE(s2.service_name, '')) LIKE :search)))
+                              OR LOWER(COALESCE(s2.service_name, '')) LIKE :search
+                              OR LOWER(COALESCE(si2.name, '')) LIKE :search)))
             """;
 
     // :sort = 'payment' (done-but-unpaid first, then unpaid), 'time' (check-in desc), else newest first.
