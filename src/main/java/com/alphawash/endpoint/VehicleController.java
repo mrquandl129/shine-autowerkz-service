@@ -129,6 +129,17 @@ public class VehicleController {
         return ResponseEntity.ok(vehicleManagementService.list(search, linked, brandCode, page, size));
     }
 
+    @GetMapping("/management/stats")
+    @Operation(
+            summary = "Hãng / dòng xe vào xưởng nhiều nhất",
+            description = "Một lượt = một hoá đơn có xe đó. dateFrom/dateTo dạng yyyy-MM-dd, bỏ trống = toàn bộ")
+    public ResponseEntity<com.alphawash.response.VehicleVisitStatsResponse> visitStats(
+            @RequestParam(required = false) String dateFrom,
+            @RequestParam(required = false) String dateTo,
+            @RequestParam(defaultValue = "10") int limit) {
+        return ResponseEntity.ok(vehicleManagementService.visitStats(dateFrom, dateTo, limit));
+    }
+
     @PatchMapping("/{vehicleId}/info")
     @Operation(summary = "Sửa thông tin xe (hãng, dòng xe, ảnh, ghi chú) — không đổi biển số")
     public ResponseEntity<VehicleDto> updateInfo(

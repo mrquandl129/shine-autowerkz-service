@@ -50,6 +50,33 @@ public class VehicleManagementService {
         return new VehicleManagementResponse(pageResponse, managementRepository.summary(criteria));
     }
 
+    @Transactional(readOnly = true)
+    public com.alphawash.response.VehicleVisitStatsResponse visitStats(String dateFrom, String dateTo, int limit) {
+        String from = validDate(dateFrom);
+        String to = validDate(dateTo);
+        int safeLimit = Math.min(Math.max(limit, 1), 50);
+        var totals = managementRepository.visitTotals(from, to);
+        return new com.alphawash.response.VehicleVisitStatsResponse(
+                from,
+                to,
+                totals.visits(),
+                totals.vehicles(),
+                totals.unknownBrandVisits(),
+                totals.unknownModelVisits(),
+                managementRepository.topBrands(from, to, safeLimit),
+                managementRepository.topModels(from, to, safeLimit));
+    }
+
+    /** yyyy-MM-dd hoặc rỗng; sai định dạng → 400 (tránh lỗi SQL khi ép kiểu). */
+    private static String validDate(String value) {
+        if (value == null || value.isBlank()) return "";
+        try {
+            return java.time.LocalDate.parse(value.trim()).toString();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Ngày không hợp lệ (yyyy-MM-dd): " + value);
+        }
+    }
+
     @Transactional
     public VehicleDto updateInfo(UUID vehicleId, VehicleInfoUpdateRequest request) {
         Vehicle vehicle = vehicleRepository

@@ -168,6 +168,100 @@ public class VehicleManagementRepository {
         return sb.toString();
     }
 
+    // ── Thống kê hãng / dòng xe vào xưởng nhiều nhất ─────────────────────────────
+
+    /** Một nhóm (hãng hoặc dòng xe) với số lượt vào xưởng và số xe khác nhau. */
+    public record VisitGroup(String code, String name, String brandName, String size, long visits, long vehicles) {}
+
+    public record VisitTotals(long visits, long vehicles, long unknownBrandVisits, long unknownModelVisits) {}
+
+    /**
+     * Một lượt vào xưởng = một hoá đơn (chưa xoá) có chiếc xe đó. Hoá đơn 2 xe → 2 lượt.
+     * from/to dạng yyyy-MM-dd, chuỗi rỗng = không giới hạn.
+     */
+    private static final String VISITS_CTE =
+            """
+            WITH visits AS (
+                SELECT DISTINCT o.id AS order_id, od.vehicle_id
+                FROM order_detail od
+                JOIN orders o ON o.code = od.order_code AND o.delete_flag = false
+                WHERE od.delete_flag = false AND od.vehicle_id IS NOT NULL
+                  AND (CAST(NULLIF(:dateFrom, '') AS date) IS NULL OR CAST(o.date AS date) >= CAST(NULLIF(:dateFrom, '') AS date))
+                  AND (CAST(NULLIF(:dateTo, '') AS date) IS NULL OR CAST(o.date AS date) <= CAST(NULLIF(:dateTo, '') AS date))
+            )
+            """;
+
+    public VisitTotals visitTotals(String dateFrom, String dateTo) {
+        Query query = em.createNativeQuery(
+                VISITS_CTE
+                        + """
+                        SELECT COUNT(*), COUNT(DISTINCT x.vehicle_id),
+                               COUNT(*) FILTER (WHERE b.code IS NULL),
+                               COUNT(*) FILTER (WHERE m.code IS NULL)
+                        FROM visits x
+                        JOIN vehicle v ON v.id = x.vehicle_id
+                        LEFT JOIN brands b ON b.code = v.brand_code
+                        LEFT JOIN model m ON m.code = v.model_code
+                        """);
+        bindDates(query, dateFrom, dateTo);
+        Object[] r = (Object[]) query.getSingleResult();
+        return new VisitTotals(toLong(r[0]), toLong(r[1]), toLong(r[2]), toLong(r[3]));
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<VisitGroup> topBrands(String dateFrom, String dateTo, int limit) {
+        Query query = em.createNativeQuery(
+                VISITS_CTE
+                        + """
+                        SELECT b.code, b.brand_name, COUNT(*) AS visits, COUNT(DISTINCT x.vehicle_id) AS vehicles
+                        FROM visits x
+                        JOIN vehicle v ON v.id = x.vehicle_id
+                        JOIN brands b ON b.code = v.brand_code
+                        GROUP BY b.code, b.brand_name
+                        ORDER BY visits DESC, vehicles DESC, b.brand_name
+                        LIMIT :limit
+                        """);
+        bindDates(query, dateFrom, dateTo);
+        query.setParameter("limit", limit);
+        List<Object[]> rows = query.getResultList();
+        return rows.stream()
+                .map(r -> new VisitGroup((String) r[0], (String) r[1], (String) r[1], null, toLong(r[2]), toLong(r[3])))
+                .toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<VisitGroup> topModels(String dateFrom, String dateTo, int limit) {
+        Query query = em.createNativeQuery(
+                VISITS_CTE
+                        + """
+                        SELECT m.code, m.model_name, b.brand_name, m.size,
+                               COUNT(*) AS visits, COUNT(DISTINCT x.vehicle_id) AS vehicles
+                        FROM visits x
+                        JOIN vehicle v ON v.id = x.vehicle_id
+                        JOIN model m ON m.code = v.model_code
+                        LEFT JOIN brands b ON b.code = v.brand_code
+                        GROUP BY m.code, m.model_name, b.brand_name, m.size
+                        ORDER BY visits DESC, vehicles DESC, m.model_name
+                        LIMIT :limit
+                        """);
+        bindDates(query, dateFrom, dateTo);
+        query.setParameter("limit", limit);
+        List<Object[]> rows = query.getResultList();
+        return rows.stream()
+                .map(r -> new VisitGroup(
+                        (String) r[0], (String) r[1], (String) r[2], (String) r[3], toLong(r[4]), toLong(r[5])))
+                .toList();
+    }
+
+    private static void bindDates(Query query, String dateFrom, String dateTo) {
+        query.setParameter("dateFrom", dateFrom == null ? "" : dateFrom.trim());
+        query.setParameter("dateTo", dateTo == null ? "" : dateTo.trim());
+    }
+
+    private static long toLong(Object val) {
+        return val instanceof Number n ? n.longValue() : 0L;
+    }
+
     /** Gán khách cho các hoá đơn cũ của xe chưa có khách (hoá đơn "Khách lẻ"). */
     public int assignOrdersWithoutCustomer(UUID vehicleId, UUID customerId) {
         return em.createNativeQuery(
