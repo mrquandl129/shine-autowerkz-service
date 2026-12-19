@@ -35,6 +35,14 @@ public class Customer extends BaseEntity {
     @Column(name = "phone", unique = true)
     private String phone;
 
+    /** Tên hiển thị trên Zalo — dùng khi khách liên hệ qua Zalo, có thể không có SĐT. */
+    @Column(name = "zalo_name", length = 150)
+    private String zaloName;
+
+    /** Link zalo.me, Zalo ID hoặc SĐT đăng ký Zalo (nếu khác SĐT chính). */
+    @Column(name = "zalo_contact", length = 255)
+    private String zaloContact;
+
     @Column(columnDefinition = "TEXT")
     private String note;
 

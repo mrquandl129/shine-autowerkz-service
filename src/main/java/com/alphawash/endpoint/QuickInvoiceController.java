@@ -28,8 +28,7 @@ public class QuickInvoiceController {
     }
 
     @GetMapping("/recent-vehicles")
-    public ResponseEntity<List<RecentVehicleDto>> getRecentVehicles(
-            @RequestParam(defaultValue = "10") int limit) {
+    public ResponseEntity<List<RecentVehicleDto>> getRecentVehicles(@RequestParam(defaultValue = "10") int limit) {
         return ResponseEntity.ok(quickInvoiceService.getRecentVehicles(limit));
     }
 }

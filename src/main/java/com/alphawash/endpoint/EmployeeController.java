@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,11 +25,13 @@ public class EmployeeController {
 
     private final EmployeeService employeeService;
 
-    @Operation(summary = "Get all employees")
+    @Operation(
+            summary = "Get all employees",
+            description = "status=active: chưa nghỉ việc; status=resigned: đã nghỉ việc; bỏ trống: tất cả")
     @ApiResponse(responseCode = "200", description = "Successfully retrieved employee list")
     @GetMapping(ROOT)
-    public ResponseEntity<List<EmployeeDto>> getAllEmployees() {
-        List<EmployeeDto> dtos = employeeService.getAll();
+    public ResponseEntity<List<EmployeeDto>> getAllEmployees(@RequestParam(required = false) String status) {
+        List<EmployeeDto> dtos = employeeService.getAll(status);
         return ResponseEntity.ok(dtos);
     }
 
@@ -49,7 +52,7 @@ public class EmployeeController {
     @Operation(summary = "Create a new employee")
     @ApiResponse(responseCode = "200", description = "Employee created successfully")
     @PostMapping(INSERT_ENDPOINT)
-    public ResponseEntity<EmployeeResponse> createEmployee(@RequestBody EmployeeRequest request) {
+    public ResponseEntity<EmployeeResponse> createEmployee(@Valid @RequestBody EmployeeRequest request) {
         EmployeeDto saved = employeeService.create(request);
         return ResponseEntity.ok(EmployeeConverter.INSTANCE.toResponse(saved));
     }
@@ -62,7 +65,7 @@ public class EmployeeController {
     })
     @PatchMapping(UPDATE_WITH_PATH_PARAMETER)
     public ResponseEntity<EmployeeResponse> updateEmployee(
-            @PathVariable("id") Long id, @RequestBody EmployeeRequest request) {
+            @PathVariable("id") Long id, @Valid @RequestBody EmployeeRequest request) {
         EmployeeDto updated = employeeService.update(id, request);
         return updated != null
                 ? ResponseEntity.ok(EmployeeConverter.INSTANCE.toResponse(updated))

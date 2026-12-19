@@ -13,14 +13,15 @@ import org.springframework.stereotype.Component;
 
 /**
  * Backfills normalized_license_plate for existing vehicles, reports any duplicate plates found,
- * and only applies the unique constraint on the column once no duplicates remain.
+ * and only applies the active-vehicle unique index once no active duplicates remain.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class VehiclePlateNormalizationMigration implements CommandLineRunner {
 
-    private static final String UNIQUE_CONSTRAINT_NAME = "uq_vehicle_normalized_license_plate";
+    private static final String LEGACY_UNIQUE_CONSTRAINT_NAME = "uq_vehicle_normalized_license_plate";
+    private static final String ACTIVE_UNIQUE_INDEX_NAME = "uq_vehicle_normalized_license_plate_active";
 
     private final VehicleRepository vehicleRepository;
     private final JdbcTemplate jdbcTemplate;
@@ -31,7 +32,7 @@ public class VehiclePlateNormalizationMigration implements CommandLineRunner {
 
         List<String> duplicatePlates = vehicleRepository.findDuplicateNormalizedPlates();
         if (duplicatePlates.isEmpty()) {
-            applyUniqueConstraintIfAbsent();
+            ensureActiveUniqueIndex();
         } else {
             logDuplicates(duplicatePlates);
         }
@@ -40,9 +41,10 @@ public class VehiclePlateNormalizationMigration implements CommandLineRunner {
     private void backfillNormalizedPlates() {
         List<Vehicle> toUpdate = vehicleRepository.findAll().stream()
                 .filter(vehicle -> vehicle.getLicensePlate() != null)
-                .filter(vehicle ->
-                        !LicensePlateUtil.normalize(vehicle.getLicensePlate()).equals(vehicle.getNormalizedLicensePlate()))
-                .peek(vehicle -> vehicle.setNormalizedLicensePlate(LicensePlateUtil.normalize(vehicle.getLicensePlate())))
+                .filter(vehicle -> !LicensePlateUtil.normalize(vehicle.getLicensePlate())
+                        .equals(vehicle.getNormalizedLicensePlate()))
+                .peek(vehicle ->
+                        vehicle.setNormalizedLicensePlate(LicensePlateUtil.normalize(vehicle.getLicensePlate())))
                 .toList();
 
         if (!toUpdate.isEmpty()) {
@@ -54,8 +56,9 @@ public class VehiclePlateNormalizationMigration implements CommandLineRunner {
     private void logDuplicates(List<String> duplicatePlates) {
         for (String plate : duplicatePlates) {
             List<Vehicle> duplicates = vehicleRepository.findAllByNormalizedLicensePlateAndDeleteFlagFalse(plate);
-            String vehicleIds =
-                    duplicates.stream().map(vehicle -> vehicle.getId().toString()).collect(Collectors.joining(", "));
+            String vehicleIds = duplicates.stream()
+                    .map(vehicle -> vehicle.getId().toString())
+                    .collect(Collectors.joining(", "));
             log.warn("Duplicate vehicle license plate detected [{}]: vehicle ids = [{}]", plate, vehicleIds);
         }
         log.warn(
@@ -65,13 +68,14 @@ public class VehiclePlateNormalizationMigration implements CommandLineRunner {
                 duplicatePlates.size());
     }
 
-    private void applyUniqueConstraintIfAbsent() {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM pg_constraint WHERE conname = ?", Integer.class, UNIQUE_CONSTRAINT_NAME);
-        if (count != null && count == 0) {
-            jdbcTemplate.execute(
-                    "ALTER TABLE vehicle ADD CONSTRAINT " + UNIQUE_CONSTRAINT_NAME + " UNIQUE (normalized_license_plate)");
-            log.info("Applied unique constraint {} on vehicle.normalized_license_plate", UNIQUE_CONSTRAINT_NAME);
-        }
+    private void ensureActiveUniqueIndex() {
+        // A regular table constraint also considers soft-deleted vehicles. That makes the
+        // duplicate-merge flow fail on restart because archived rows retain their plate.
+        jdbcTemplate.execute("ALTER TABLE vehicle DROP CONSTRAINT IF EXISTS " + LEGACY_UNIQUE_CONSTRAINT_NAME);
+        jdbcTemplate.execute("CREATE UNIQUE INDEX IF NOT EXISTS " + ACTIVE_UNIQUE_INDEX_NAME
+                + " ON vehicle (normalized_license_plate)"
+                + " WHERE delete_flag = false AND normalized_license_plate IS NOT NULL");
+        log.info(
+                "Ensured active-vehicle unique index {} on vehicle.normalized_license_plate", ACTIVE_UNIQUE_INDEX_NAME);
     }
 }

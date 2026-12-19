@@ -36,6 +36,13 @@ public class GlobalAdviceConfiguragion implements ResponseBodyAdvice<Object> {
         if (body instanceof ApiResponse) {
             return body;
         }
+        // Binary endpoints (for example customer CSV export) must reach the
+        // byte-array/resource converter unchanged. Wrapping byte[] in the
+        // standard ApiResponse envelope makes Spring cast the envelope back to
+        // byte[] and turns a successful endpoint into a misleading 401/500.
+        if (body instanceof byte[]) {
+            return body;
+        }
         if (body instanceof Resource) {
             return body;
         }

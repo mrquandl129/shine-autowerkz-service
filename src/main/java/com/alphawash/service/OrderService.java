@@ -11,7 +11,8 @@ import java.util.UUID;
 public interface OrderService {
     List<OrderFullDto> getAllOrders();
 
-    PageResponse<OrderFullDto> getOrdersPaged(int page, int size);
+    PageResponse<OrderFullDto> getOrdersPaged(
+            int page, int size, String search, String dateFrom, String dateTo, String sort);
 
     OrderFullDto getOrderById(UUID id);
 

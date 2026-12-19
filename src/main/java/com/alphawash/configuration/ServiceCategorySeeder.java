@@ -35,39 +35,53 @@ public class ServiceCategorySeeder implements CommandLineRunner {
     private List<ServiceCategoryEntity> defaultCategories() {
         return List.of(
                 ServiceCategoryEntity.builder()
-                        .code("WASHING").name("Rửa xe")
+                        .code("WASHING")
+                        .name("Rửa xe")
                         .description("Các gói rửa xe và vệ sinh ngoại thất")
-                        .sortOrder(1).active(true).build(),
-
+                        .sortOrder(1)
+                        .active(true)
+                        .build(),
                 ServiceCategoryEntity.builder()
-                        .code("INTERIOR").name("Nội thất")
+                        .code("INTERIOR")
+                        .name("Nội thất")
                         .description("Vệ sinh và chăm sóc nội thất xe")
-                        .sortOrder(2).active(true).build(),
-
+                        .sortOrder(2)
+                        .active(true)
+                        .build(),
                 ServiceCategoryEntity.builder()
-                        .code("POLISHING").name("Đánh bóng")
+                        .code("POLISHING")
+                        .name("Đánh bóng")
                         .description("Hiệu chỉnh sơn, đánh bóng, phục hồi ngoại thất")
-                        .sortOrder(3).active(true).build(),
-
+                        .sortOrder(3)
+                        .active(true)
+                        .build(),
                 ServiceCategoryEntity.builder()
-                        .code("GLASS").name("Kính xe")
+                        .code("GLASS")
+                        .name("Kính xe")
                         .description("Chăm sóc và phủ ceramic kính")
-                        .sortOrder(4).active(true).build(),
-
+                        .sortOrder(4)
+                        .active(true)
+                        .build(),
                 ServiceCategoryEntity.builder()
-                        .code("PPF").name("Dán PPF")
+                        .code("PPF")
+                        .name("Dán PPF")
                         .description("Dán PPF bảo vệ sơn và dán phim cách nhiệt")
-                        .sortOrder(5).active(true).build(),
-
+                        .sortOrder(5)
+                        .active(true)
+                        .build(),
                 ServiceCategoryEntity.builder()
-                        .code("COMBO").name("Combo")
+                        .code("COMBO")
+                        .name("Combo")
                         .description("Gói combo kết hợp nhiều dịch vụ")
-                        .sortOrder(6).active(true).build(),
-
+                        .sortOrder(6)
+                        .active(true)
+                        .build(),
                 ServiceCategoryEntity.builder()
-                        .code("OTHER").name("Khác")
+                        .code("OTHER")
+                        .name("Khác")
                         .description("Các dịch vụ và sản phẩm khác")
-                        .sortOrder(7).active(true).build()
-        );
+                        .sortOrder(7)
+                        .active(true)
+                        .build());
     }
 }

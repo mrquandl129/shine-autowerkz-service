@@ -5,7 +5,6 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Tuple;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
 import org.springframework.stereotype.Repository;
 
@@ -16,7 +15,8 @@ public class CustomerMetricsRepository {
     private EntityManager em;
 
     public List<CustomerMetrics> computeAllCustomerMetrics() {
-        String sql = """
+        String sql =
+                """
             SELECT
                 c.id as customer_id,
                 c.customer_name,
@@ -81,57 +81,72 @@ public class CustomerMetricsRepository {
         @SuppressWarnings("unchecked")
         List<Tuple> results = em.createNativeQuery(sql, Tuple.class).getResultList();
 
-        return results.stream().map(t -> {
-            int visits = toInt(t.get("visit_count"));
-            long daysSinceLast = toLong(t.get("days_since_last_visit"));
-            long daysSinceReg = toLong(t.get("days_since_registration"));
+        return results.stream()
+                .map(t -> {
+                    int visits = toInt(t.get("visit_count"));
+                    long daysSinceLast = toLong(t.get("days_since_last_visit"));
+                    long daysSinceReg = toLong(t.get("days_since_registration"));
 
-            double avgInterval = 0;
-            if (visits > 1 && daysSinceReg > 0) {
-                avgInterval = (double) daysSinceReg / visits;
-            }
+                    double avgInterval = 0;
+                    if (visits > 1 && daysSinceReg > 0) {
+                        avgInterval = (double) daysSinceReg / visits;
+                    }
 
-            String serviceTypes = safeString(t.get("service_types_used"));
-            String brands = safeString(t.get("vehicle_brands"));
+                    String serviceTypes = safeString(t.get("service_types_used"));
+                    String brands = safeString(t.get("vehicle_brands"));
 
-            return CustomerMetrics.builder()
-                    .customerId((UUID) t.get("customer_id"))
-                    .customerName(safeString(t.get("customer_name")))
-                    .phone(safeString(t.get("phone")))
-                    .visitCount(visits)
-                    .daysSinceLastVisit(daysSinceLast)
-                    .totalSpending(toBigDecimal(t.get("total_spending")))
-                    .avgInvoice(toBigDecimal(t.get("avg_invoice")))
-                    .totalInvoices(toInt(t.get("total_invoices")))
-                    .vehicleCount(toInt(t.get("vehicle_count")))
-                    .daysSinceRegistration(daysSinceReg)
-                    .avgVisitIntervalDays(avgInterval)
-                    .visitsLast30Days(toInt(t.get("visits_last_30")))
-                    .visitsLast90Days(toInt(t.get("visits_last_90")))
-                    .lastServiceDate(safeString(t.get("last_service_date")))
-                    .serviceTypesUsed(serviceTypes.isEmpty() ? List.of() : Arrays.asList(serviceTypes.split(",")))
-                    .vehicleBrands(brands.isEmpty() ? List.of() : Arrays.asList(brands.split(",")))
-                    .build();
-        }).toList();
+                    return CustomerMetrics.builder()
+                            .customerId((UUID) t.get("customer_id"))
+                            .customerName(safeString(t.get("customer_name")))
+                            .phone(safeString(t.get("phone")))
+                            .visitCount(visits)
+                            .daysSinceLastVisit(daysSinceLast)
+                            .totalSpending(toBigDecimal(t.get("total_spending")))
+                            .avgInvoice(toBigDecimal(t.get("avg_invoice")))
+                            .totalInvoices(toInt(t.get("total_invoices")))
+                            .vehicleCount(toInt(t.get("vehicle_count")))
+                            .daysSinceRegistration(daysSinceReg)
+                            .avgVisitIntervalDays(avgInterval)
+                            .visitsLast30Days(toInt(t.get("visits_last_30")))
+                            .visitsLast90Days(toInt(t.get("visits_last_90")))
+                            .lastServiceDate(safeString(t.get("last_service_date")))
+                            .serviceTypesUsed(
+                                    serviceTypes.isEmpty() ? List.of() : Arrays.asList(serviceTypes.split(",")))
+                            .vehicleBrands(brands.isEmpty() ? List.of() : Arrays.asList(brands.split(",")))
+                            .build();
+                })
+                .toList();
     }
 
     private BigDecimal toBigDecimal(Object val) {
         if (val == null) return BigDecimal.ZERO;
         if (val instanceof BigDecimal bd) return bd;
         if (val instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
-        try { return new BigDecimal(val.toString()); } catch (Exception e) { return BigDecimal.ZERO; }
+        try {
+            return new BigDecimal(val.toString());
+        } catch (Exception e) {
+            return BigDecimal.ZERO;
+        }
     }
 
     private int toInt(Object val) {
         if (val == null) return 0;
         if (val instanceof Number n) return n.intValue();
-        try { return Integer.parseInt(val.toString()); } catch (Exception e) { return 0; }
+        try {
+            return Integer.parseInt(val.toString());
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     private long toLong(Object val) {
         if (val == null) return 0L;
         if (val instanceof Number n) return n.longValue();
-        try { return Long.parseLong(val.toString()); } catch (Exception e) { return 0L; }
+        try {
+            return Long.parseLong(val.toString());
+        } catch (Exception e) {
+            return 0L;
+        }
     }
 
     private String safeString(Object val) {

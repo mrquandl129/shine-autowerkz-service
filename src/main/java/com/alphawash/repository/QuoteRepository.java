@@ -25,12 +25,11 @@ public interface QuoteRepository extends JpaRepository<Quote, UUID> {
             AND (:status IS NULL OR q.status = :status)
             ORDER BY q.createdAt DESC
             """)
-    Page<Quote> search(
-            @Param("search") String search, @Param("status") QuoteStatus status, Pageable pageable);
+    Page<Quote> search(@Param("search") String search, @Param("status") QuoteStatus status, Pageable pageable);
 
     Optional<Quote> findByIdAndDeleteFlagFalse(UUID id);
 
     /** Đếm số báo giá tạo trong ngày để sinh quoteCode */
-    @Query(value = "SELECT COUNT(*) FROM quote WHERE DATE(created_at) = :date AND delete_flag = false", nativeQuery = true)
+    @Query(value = "SELECT COUNT(*) FROM quote WHERE DATE(created_at) = :date", nativeQuery = true)
     long countByCreatedDate(@Param("date") LocalDate date);
 }

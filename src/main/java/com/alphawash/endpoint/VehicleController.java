@@ -13,7 +13,6 @@ import com.alphawash.service.VehicleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 public class VehicleController {
 
     private final VehicleService vehicleService;
+    private final com.alphawash.service.impl.VehicleManagementService vehicleManagementService;
 
     @GetMapping(Constant.SEARCH_ENDPOINT)
     public ResponseEntity<List<VehicleDto>> search() {
@@ -92,12 +92,10 @@ public class VehicleController {
                 @ApiResponse(responseCode = "404", description = "Vehicle not found"),
                 @ApiResponse(responseCode = "400", description = "Invalid request data"),
                 @ApiResponse(responseCode = "500", description = "Internal server error")
-            }
-    )
+            })
     @PostMapping("/size/create")
     public ResponseEntity<CarSizeDto> createCarSize(@RequestBody CarSizeCreateRequest request) {
         return ResponseEntity.ok(vehicleService.createCarSize(request));
-
     }
 
     @GetMapping("/services-used")
@@ -116,6 +114,47 @@ public class VehicleController {
     @GetMapping(Constant.CHECK_PLATE_ENDPOINT)
     public ResponseEntity<VehiclePlateCheckResponse> checkPlate(@RequestParam String plate) {
         return ResponseEntity.ok(vehicleService.checkPlate(plate));
+    }
+
+    @GetMapping("/management")
+    @Operation(
+            summary = "Danh sách xe đã vào xưởng",
+            description = "linked=linked|unlinked|all; tìm theo biển số, hãng, dòng xe, tên/SĐT/Zalo chủ xe")
+    public ResponseEntity<com.alphawash.response.VehicleManagementResponse> management(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String linked,
+            @RequestParam(required = false) String brandCode,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(vehicleManagementService.list(search, linked, brandCode, page, size));
+    }
+
+    @GetMapping("/management/stats")
+    @Operation(
+            summary = "Hãng / dòng xe vào xưởng nhiều nhất",
+            description = "Một lượt = một hoá đơn có xe đó. dateFrom/dateTo dạng yyyy-MM-dd, bỏ trống = toàn bộ")
+    public ResponseEntity<com.alphawash.response.VehicleVisitStatsResponse> visitStats(
+            @RequestParam(required = false) String dateFrom,
+            @RequestParam(required = false) String dateTo,
+            @RequestParam(defaultValue = "10") int limit) {
+        return ResponseEntity.ok(vehicleManagementService.visitStats(dateFrom, dateTo, limit));
+    }
+
+    @PatchMapping("/{vehicleId}/info")
+    @Operation(summary = "Sửa thông tin xe (hãng, dòng xe, ảnh, ghi chú) — không đổi biển số")
+    public ResponseEntity<VehicleDto> updateInfo(
+            @PathVariable UUID vehicleId, @RequestBody com.alphawash.request.VehicleInfoUpdateRequest request) {
+        return ResponseEntity.ok(vehicleManagementService.updateInfo(vehicleId, request));
+    }
+
+    @PostMapping("/{vehicleId}/assign-customer/{customerId}")
+    @Operation(summary = "Gắn xe cho khách, tuỳ chọn gán luôn hoá đơn cũ chưa có khách")
+    public ResponseEntity<java.util.Map<String, Integer>> assignCustomer(
+            @PathVariable UUID vehicleId,
+            @PathVariable UUID customerId,
+            @RequestParam(defaultValue = "false") boolean includeOrders) {
+        int orders = vehicleManagementService.assignCustomer(vehicleId, customerId, includeOrders);
+        return ResponseEntity.ok(java.util.Map.of("ordersAssigned", orders));
     }
 
     @Operation(summary = "Link an unowned vehicle to a customer")
