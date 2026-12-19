@@ -26,8 +26,8 @@ public record OrderUpdateRequest(
         String note,
         List<OrderDetailUpdateRequest> orderDetails) {
     public record OrderDetailUpdateRequest(
-            String orderDetailCode,   // rỗng hoặc null → tạo mới detail
-            String licensePlate,      // vehicle riêng cho detail này
+            String orderDetailCode, // rỗng hoặc null → tạo mới detail
+            String licensePlate, // vehicle riêng cho detail này
             String brandCode,
             String modelCode,
             String imageUrl,
@@ -40,9 +40,14 @@ public record OrderUpdateRequest(
 
     public record ServiceUpdateRequest(
             String serviceCatalogCode,
-            String serviceItemId,          // ID từ GET /services — dùng khi serviceCatalogCode null
+            String serviceItemId,
             BigDecimal adjustedPrice,
             Boolean adjustedPriceFlag,
             String adjustedPriceReason,
-            Integer quantity) {}
+            Integer quantity) {
+        public ServiceUpdateRequest(String serviceCatalogCode, BigDecimal adjustedPrice,
+                Boolean adjustedPriceFlag, String adjustedPriceReason, Integer quantity) {
+            this(serviceCatalogCode, null, adjustedPrice, adjustedPriceFlag, adjustedPriceReason, quantity);
+        }
+    }
 }

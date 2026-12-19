@@ -30,10 +30,10 @@ public class ProductImportServiceImpl implements ProductImportService {
     private final ProductImportHistoryRepository importHistoryRepository;
 
     private static final String[] HEADERS = {
-            "Mã sản phẩm", "Tên sản phẩm (*)", "Danh mục (*)", "Thương hiệu",
-            "Mô tả", "Đơn vị (*)", "Giá nhập (*)", "Giá bán (*)",
-            "Giá bán tối thiểu", "Barcode", "Tồn kho hiện tại", "Tồn kho tối thiểu",
-            "Vị trí/Kệ", "Nhà cung cấp", "Trạng thái (Active/Inactive)"
+        "Mã sản phẩm", "Tên sản phẩm (*)", "Danh mục (*)", "Thương hiệu",
+        "Mô tả", "Đơn vị (*)", "Giá nhập (*)", "Giá bán (*)",
+        "Giá bán tối thiểu", "Barcode", "Tồn kho hiện tại", "Tồn kho tối thiểu",
+        "Vị trí/Kệ", "Nhà cung cấp", "Trạng thái (Active/Inactive)"
     };
 
     @Override
@@ -65,7 +65,8 @@ public class ProductImportServiceImpl implements ProductImportService {
             // Instructions row
             Row instructionRow = sheet.createRow(0);
             Cell instrCell = instructionRow.createCell(0);
-            instrCell.setCellValue("Hướng dẫn: Các cột có dấu (*) là bắt buộc. Trạng thái: Active hoặc Inactive. Danh mục và Nhà cung cấp phải tồn tại trong hệ thống.");
+            instrCell.setCellValue(
+                    "Hướng dẫn: Các cột có dấu (*) là bắt buộc. Trạng thái: Active hoặc Inactive. Danh mục và Nhà cung cấp phải tồn tại trong hệ thống.");
             XSSFCellStyle instrStyle = workbook.createCellStyle();
             XSSFFont instrFont = workbook.createFont();
             instrFont.setItalic(true);
@@ -90,10 +91,10 @@ public class ProductImportServiceImpl implements ProductImportService {
             // Sample data row
             Row sampleRow = sheet.createRow(2);
             String[] sampleData = {
-                    "", "Dung dịch rửa xe Sonax 1L", "Dung dịch rửa xe", "Sonax",
-                    "Dung dịch rửa xe cao cấp từ Đức", "chai", "180000", "350000",
-                    "280000", "4064700123456", "50", "10",
-                    "Kệ A1", "Sonax Vietnam", "Active"
+                "", "Dung dịch rửa xe Sonax 1L", "Dung dịch rửa xe", "Sonax",
+                "Dung dịch rửa xe cao cấp từ Đức", "chai", "180000", "350000",
+                "280000", "4064700123456", "50", "10",
+                "Kệ A1", "Sonax Vietnam", "Active"
             };
             XSSFCellStyle sampleStyle = workbook.createCellStyle();
             XSSFFont sampleFont = workbook.createFont();
@@ -110,7 +111,8 @@ public class ProductImportServiceImpl implements ProductImportService {
             Row catHeader = catSheet.createRow(0);
             catHeader.createCell(0).setCellValue("Mã");
             catHeader.createCell(1).setCellValue("Tên danh mục");
-            List<ProductCategory> categories = categoryRepository.findByIsActiveTrueAndDeleteFlagFalseOrderByDisplayOrderAsc();
+            List<ProductCategory> categories =
+                    categoryRepository.findByIsActiveTrueAndDeleteFlagFalseOrderByDisplayOrderAsc();
             for (int i = 0; i < categories.size(); i++) {
                 Row row = catSheet.createRow(i + 1);
                 row.createCell(0).setCellValue(categories.get(i).getCode());
@@ -152,26 +154,28 @@ public class ProductImportServiceImpl implements ProductImportService {
 
         // Load reference data
         Map<String, String> categoryMap = new HashMap<>();
-        categoryRepository.findByIsActiveTrueAndDeleteFlagFalseOrderByDisplayOrderAsc()
+        categoryRepository
+                .findByIsActiveTrueAndDeleteFlagFalseOrderByDisplayOrderAsc()
                 .forEach(c -> {
                     categoryMap.put(c.getCategoryName().toLowerCase(), c.getCode());
                     categoryMap.put(c.getCode().toLowerCase(), c.getCode());
                 });
 
         Map<String, String> supplierMap = new HashMap<>();
-        supplierRepository.findByIsActiveTrueAndDeleteFlagFalseOrderBySupplierNameAsc()
+        supplierRepository
+                .findByIsActiveTrueAndDeleteFlagFalseOrderBySupplierNameAsc()
                 .forEach(s -> {
                     supplierMap.put(s.getSupplierName().toLowerCase(), s.getCode());
                     supplierMap.put(s.getCode().toLowerCase(), s.getCode());
                 });
 
         Set<String> existingBarcodes = new HashSet<>();
-        productRepository.findByDeleteFlagFalseOrderByProductNameAsc()
-                .forEach(p -> { if (p.getBarcode() != null) existingBarcodes.add(p.getBarcode()); });
+        productRepository.findByDeleteFlagFalseOrderByProductNameAsc().forEach(p -> {
+            if (p.getBarcode() != null) existingBarcodes.add(p.getBarcode());
+        });
 
         Set<String> existingCodes = new HashSet<>();
-        productRepository.findByDeleteFlagFalseOrderByProductNameAsc()
-                .forEach(p -> existingCodes.add(p.getCode()));
+        productRepository.findByDeleteFlagFalseOrderByProductNameAsc().forEach(p -> existingCodes.add(p.getCode()));
 
         Set<String> seenBarcodes = new HashSet<>();
         Set<String> seenCodes = new HashSet<>();
@@ -185,8 +189,8 @@ public class ProductImportServiceImpl implements ProductImportService {
                 if (row == null || isRowEmpty(row)) continue;
 
                 ProductImportRowDto rowDto = parseRow(row, i + 1);
-                List<String> errors = validateRow(rowDto, categoryMap, supplierMap,
-                        existingBarcodes, existingCodes, seenBarcodes, seenCodes);
+                List<String> errors = validateRow(
+                        rowDto, categoryMap, supplierMap, existingBarcodes, existingCodes, seenBarcodes, seenCodes);
                 rowDto.setErrors(errors);
                 rowDto.setValid(errors.isEmpty());
                 rows.add(rowDto);
@@ -211,14 +215,16 @@ public class ProductImportServiceImpl implements ProductImportService {
         List<ProductImportRowDto> failedDetails = new ArrayList<>();
 
         Map<String, String> categoryMap = new HashMap<>();
-        categoryRepository.findByIsActiveTrueAndDeleteFlagFalseOrderByDisplayOrderAsc()
+        categoryRepository
+                .findByIsActiveTrueAndDeleteFlagFalseOrderByDisplayOrderAsc()
                 .forEach(c -> {
                     categoryMap.put(c.getCategoryName().toLowerCase(), c.getCode());
                     categoryMap.put(c.getCode().toLowerCase(), c.getCode());
                 });
 
         Map<String, String> supplierMap = new HashMap<>();
-        supplierRepository.findByIsActiveTrueAndDeleteFlagFalseOrderBySupplierNameAsc()
+        supplierRepository
+                .findByIsActiveTrueAndDeleteFlagFalseOrderBySupplierNameAsc()
                 .forEach(s -> {
                     supplierMap.put(s.getSupplierName().toLowerCase(), s.getCode());
                     supplierMap.put(s.getCode().toLowerCase(), s.getCode());
@@ -236,14 +242,23 @@ public class ProductImportServiceImpl implements ProductImportService {
 
                 if (existing != null) {
                     switch (importMode) {
-                        case "SKIP_DUPLICATES" -> { skipped++; continue; }
+                        case "SKIP_DUPLICATES" -> {
+                            skipped++;
+                            continue;
+                        }
                         case "UPDATE_EXISTING" -> {
                             updateProduct(existing, row, categoryMap, supplierMap);
                             productRepository.save(existing);
                             updated++;
                         }
-                        case "CREATE_ONLY" -> { skipped++; continue; }
-                        default -> { skipped++; continue; }
+                        case "CREATE_ONLY" -> {
+                            skipped++;
+                            continue;
+                        }
+                        default -> {
+                            skipped++;
+                            continue;
+                        }
                     }
                 } else {
                     Product newProduct = createProduct(row, categoryMap, supplierMap);
@@ -393,9 +408,14 @@ public class ProductImportServiceImpl implements ProductImportService {
                 .build();
     }
 
-    private List<String> validateRow(ProductImportRowDto row, Map<String, String> categoryMap,
-                                     Map<String, String> supplierMap, Set<String> existingBarcodes,
-                                     Set<String> existingCodes, Set<String> seenBarcodes, Set<String> seenCodes) {
+    private List<String> validateRow(
+            ProductImportRowDto row,
+            Map<String, String> categoryMap,
+            Map<String, String> supplierMap,
+            Set<String> existingBarcodes,
+            Set<String> existingCodes,
+            Set<String> seenBarcodes,
+            Set<String> seenCodes) {
         List<String> errors = new ArrayList<>();
 
         if (row.getProductName() == null || row.getProductName().isBlank()) {
@@ -460,7 +480,8 @@ public class ProductImportServiceImpl implements ProductImportService {
         }
 
         // Supplier
-        if (!row.getSupplierName().isBlank() && !supplierMap.containsKey(row.getSupplierName().toLowerCase())) {
+        if (!row.getSupplierName().isBlank()
+                && !supplierMap.containsKey(row.getSupplierName().toLowerCase())) {
             errors.add("Nhà cung cấp '" + row.getSupplierName() + "' không tồn tại");
         }
 
@@ -497,7 +518,8 @@ public class ProductImportServiceImpl implements ProductImportService {
         return null;
     }
 
-    private Product createProduct(ProductImportRowDto row, Map<String, String> categoryMap, Map<String, String> supplierMap) {
+    private Product createProduct(
+            ProductImportRowDto row, Map<String, String> categoryMap, Map<String, String> supplierMap) {
         Product product = new Product();
         String code = row.getProductCode().isBlank() ? generateProductCode() : row.getProductCode();
         product.setCode(code);
@@ -530,7 +552,11 @@ public class ProductImportServiceImpl implements ProductImportService {
         return product;
     }
 
-    private void updateProduct(Product product, ProductImportRowDto row, Map<String, String> categoryMap, Map<String, String> supplierMap) {
+    private void updateProduct(
+            Product product,
+            ProductImportRowDto row,
+            Map<String, String> categoryMap,
+            Map<String, String> supplierMap) {
         product.setProductName(row.getProductName());
         if (!row.getBarcode().isBlank()) product.setBarcode(row.getBarcode());
         if (!row.getBrand().isBlank()) product.setBrand(row.getBrand());

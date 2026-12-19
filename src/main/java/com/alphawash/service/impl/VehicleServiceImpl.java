@@ -86,10 +86,13 @@ public class VehicleServiceImpl implements VehicleService {
     @Transactional
     public VehicleDto insert(VehicleRequest request) {
         String normalizedPlate = LicensePlateUtil.normalize(request.licensePlate());
-        repository.findByNormalizedLicensePlateAndDeleteFlagFalse(normalizedPlate).ifPresent(existing -> {
-            throw new DuplicateVehicleException(
-                    "Biển số xe đã tồn tại: " + existing.getLicensePlate(), VehicleConverter.INSTANCE.toDto(existing));
-        });
+        repository
+                .findByNormalizedLicensePlateAndDeleteFlagFalse(normalizedPlate)
+                .ifPresent(existing -> {
+                    throw new DuplicateVehicleException(
+                            "Biển số xe đã tồn tại: " + existing.getLicensePlate(),
+                            VehicleConverter.INSTANCE.toDto(existing));
+                });
 
         Vehicle vehicle = VehicleConverter.INSTANCE.fromRequest(request);
         vehicle.setNormalizedLicensePlate(normalizedPlate);
@@ -131,7 +134,7 @@ public class VehicleServiceImpl implements VehicleService {
 
     @Override
     public VehicleDto findByLicensePlate(String licensePlate) {
-        var vehicle = repository.findByLicensePlate(licensePlate);
+        var vehicle = repository.findActiveByLicensePlate(licensePlate);
         if (vehicle.isPresent()) {
             return VehicleConverter.INSTANCE.toDto(vehicle.get());
         } else {
@@ -148,7 +151,7 @@ public class VehicleServiceImpl implements VehicleService {
                     dto.setModelCode((String) row[1]);
                     dto.setBrandName((String) row[2]);
                     dto.setModelName((String) row[3]);
-                    dto.setSize(Size.valueOf((String) row[4]));
+                    dto.setSize(Size.fromString(row[4] == null ? null : row[4].toString()));
                     dto.setNote((String) row[5]);
                     return dto;
                 })
@@ -161,18 +164,12 @@ public class VehicleServiceImpl implements VehicleService {
             String modelCode = request.modelCode();
             Model model;
             if (StringUtils.isNullOrBlank(modelCode)) {
-                throw new BusinessException(
-                        HttpStatus.BAD_REQUEST,
-                        "Mã model không được để rỗng!"
-                );
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "Mã model không được để rỗng!");
             } else {
                 model = modelRepository
                         .findByCode(modelCode)
-                        .orElseThrow(() ->
-                                new BusinessException(
-                                        HttpStatus.NOT_FOUND,
-                                        "Model xe không tồn tại với mã: " + modelCode
-                                ));
+                        .orElseThrow(() -> new BusinessException(
+                                HttpStatus.NOT_FOUND, "Model xe không tồn tại với mã: " + modelCode));
             }
             Size size = Size.fromString(request.size());
             model.setSize(size);
@@ -261,9 +258,10 @@ public class VehicleServiceImpl implements VehicleService {
                 .map(vehicle -> VehiclePlateCheckResponse.builder()
                         .exists(true)
                         .vehicle(VehicleConverter.INSTANCE.toDto(vehicle))
-                        .customer(vehicle.getCustomer() != null
-                                ? CustomerConverter.INSTANCE.toDto(vehicle.getCustomer())
-                                : null)
+                        .customer(
+                                vehicle.getCustomer() != null
+                                        ? CustomerConverter.INSTANCE.toDto(vehicle.getCustomer())
+                                        : null)
                         .hasCustomer(vehicle.getCustomer() != null)
                         .build())
                 .orElseGet(() -> VehiclePlateCheckResponse.builder()
@@ -281,8 +279,14 @@ public class VehicleServiceImpl implements VehicleService {
                         () -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy xe với id: " + vehicleId));
 
         if (vehicle.getCustomer() != null) {
+            // Đã thuộc đúng khách này (VD: bấm liên kết 2 lần, hoặc sửa lại hoá đơn cũ) → không lỗi.
+            if (vehicle.getCustomer().getId().equals(customerId)) {
+                return VehicleConverter.INSTANCE.toDto(vehicle);
+            }
             throw new BusinessException(
-                    HttpStatus.CONFLICT, "Xe đã có chủ sở hữu, vui lòng dùng chức năng chuyển quyền sở hữu");
+                    HttpStatus.CONFLICT,
+                    "Xe đã thuộc khách hàng " + vehicle.getCustomer().getCustomerName()
+                            + ", vui lòng dùng chức năng chuyển quyền sở hữu");
         }
 
         Customer customer = customerRepository
@@ -334,7 +338,8 @@ public class VehicleServiceImpl implements VehicleService {
         return DuplicateVehicleItemResponse.builder()
                 .id(vehicle.getId())
                 .licensePlate(vehicle.getLicensePlate())
-                .customer(vehicle.getCustomer() != null ? CustomerConverter.INSTANCE.toDto(vehicle.getCustomer()) : null)
+                .customer(
+                        vehicle.getCustomer() != null ? CustomerConverter.INSTANCE.toDto(vehicle.getCustomer()) : null)
                 .orderCount(orderDetails.size())
                 .lastServiceDate(lastServiceDate)
                 .build();
@@ -355,10 +360,10 @@ public class VehicleServiceImpl implements VehicleService {
         Customer primaryCustomer = customerRepository
                 .findById(request.primaryCustomerId())
                 .orElseThrow(() -> new BusinessException(
-                        HttpStatus.NOT_FOUND, "Không tìm thấy khách hàng chính với id: " + request.primaryCustomerId()));
+                        HttpStatus.NOT_FOUND,
+                        "Không tìm thấy khách hàng chính với id: " + request.primaryCustomerId()));
 
-        if (primary.getCustomer() == null
-                || !primary.getCustomer().getId().equals(primaryCustomer.getId())) {
+        if (primary.getCustomer() == null || !primary.getCustomer().getId().equals(primaryCustomer.getId())) {
             primary.setCustomer(primaryCustomer);
             primary = repository.save(primary);
         }
@@ -376,8 +381,8 @@ public class VehicleServiceImpl implements VehicleService {
 
             Vehicle duplicate = repository
                     .findById(duplicateId)
-                    .orElseThrow(() ->
-                            new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy xe trùng với id: " + duplicateId));
+                    .orElseThrow(() -> new BusinessException(
+                            HttpStatus.NOT_FOUND, "Không tìm thấy xe trùng với id: " + duplicateId));
 
             // Dùng native SQL với UUID để tránh entity-state issues sau clearAutomatically
             orderDetailsMigrated += orderDetailRepository.reassignVehicle(duplicateId, primary.getId());
@@ -480,9 +485,10 @@ public class VehicleServiceImpl implements VehicleService {
             items.add(VehicleMergePreviewItemResponse.builder()
                     .vehicleId(vehicle.getId())
                     .licensePlate(vehicle.getLicensePlate())
-                    .customer(vehicle.getCustomer() != null
-                            ? CustomerConverter.INSTANCE.toDto(vehicle.getCustomer())
-                            : null)
+                    .customer(
+                            vehicle.getCustomer() != null
+                                    ? CustomerConverter.INSTANCE.toDto(vehicle.getCustomer())
+                                    : null)
                     .orderCount(distinctOrders.size())
                     .totalSpending(vehicleSpending)
                     .lastVisitDate(lastVisitDate)
@@ -528,22 +534,14 @@ public class VehicleServiceImpl implements VehicleService {
             Brand brand;
             if (StringUtils.isNullOrBlank(request.brandCode())) {
                 BrandDto createdBrand = brandService.create(new BrandDto(null, null, request.brandName()));
-                brand = brandRepository.findById(createdBrand.getId())
-                        .orElseThrow(() ->
-                                new BusinessException(
-                                        HttpStatus.NOT_FOUND,
-                                        "Không tìm thấy brand vừa tạo"
-                                )
-                        );
+                brand = brandRepository
+                        .findById(createdBrand.getId())
+                        .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy brand vừa tạo"));
             } else {
-                brand = brandRepository.findByCode(request.brandCode())
-                        .orElseThrow(() ->
-                                new BusinessException(
-                                        HttpStatus.NOT_FOUND,
-                                        "Thương hiệu không tồn tại với mã: "
-                                                + request.brandCode()
-                                )
-                        );
+                brand = brandRepository
+                        .findByCode(request.brandCode())
+                        .orElseThrow(() -> new BusinessException(
+                                HttpStatus.NOT_FOUND, "Thương hiệu không tồn tại với mã: " + request.brandCode()));
             }
             Model model = new Model();
             model.setBrand(brand);
@@ -570,23 +568,13 @@ public class VehicleServiceImpl implements VehicleService {
 
     private void validateRequest(CarSizeCreateRequest request) {
         if (StringUtils.isNullOrBlank(request.modelName())) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    "Tên model không được để rỗng!"
-            );
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Tên model không được để rỗng!");
         }
         if (StringUtils.isNullOrBlank(request.size())) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    "Kích thước xe không được để rỗng!"
-            );
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Kích thước xe không được để rỗng!");
         }
-        if (StringUtils.isNullOrBlank(request.brandCode())
-                && StringUtils.isNullOrBlank(request.brandName())) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    "Phải có thương hiệu!"
-            );
+        if (StringUtils.isNullOrBlank(request.brandCode()) && StringUtils.isNullOrBlank(request.brandName())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Phải có thương hiệu!");
         }
     }
 

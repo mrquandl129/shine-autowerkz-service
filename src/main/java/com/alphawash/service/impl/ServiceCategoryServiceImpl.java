@@ -29,7 +29,8 @@ public class ServiceCategoryServiceImpl implements ServiceCategoryService {
 
     @Override
     public ServiceCategoryResponse getById(UUID id) {
-        return repository.findById(id)
+        return repository
+                .findById(id)
                 .filter(e -> !Boolean.TRUE.equals(e.getDeleteFlag()))
                 .map(this::toResponse)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục: " + id));
@@ -58,7 +59,8 @@ public class ServiceCategoryServiceImpl implements ServiceCategoryService {
     @Override
     @Transactional
     public ServiceCategoryResponse update(UUID id, ServiceCategoryRequest request) {
-        ServiceCategoryEntity entity = repository.findById(id)
+        ServiceCategoryEntity entity = repository
+                .findById(id)
                 .filter(e -> !Boolean.TRUE.equals(e.getDeleteFlag()))
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục: " + id));
 
@@ -80,15 +82,18 @@ public class ServiceCategoryServiceImpl implements ServiceCategoryService {
     @Override
     @Transactional
     public void delete(UUID id) {
-        ServiceCategoryEntity entity = repository.findById(id)
+        ServiceCategoryEntity entity = repository
+                .findById(id)
                 .filter(e -> !Boolean.TRUE.equals(e.getDeleteFlag()))
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục: " + id));
 
         // Kiểm tra xem có service nào đang dùng category code này không
-        long usageCount = serviceItemRepository
-                .findByDeleteFlagFalseOrderByCategoryAscSortOrderAsc()
-                .stream()
-                .filter(s -> entity.getCode().equals(s.getCategory() != null ? s.getCategory().name() : null)
+        long usageCount = serviceItemRepository.findByDeleteFlagFalseOrderByCategoryAscSortOrderAsc().stream()
+                .filter(s -> entity.getCode()
+                                .equals(
+                                        s.getCategory() != null
+                                                ? s.getCategory().name()
+                                                : null)
                         || entity.getCode().equals(s.getCategoryCode()))
                 .count();
 

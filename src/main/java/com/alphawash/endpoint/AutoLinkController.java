@@ -19,7 +19,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping(Constant.API_AUTO_LINK)
 @RequiredArgsConstructor
-@Tag(name = "Auto-Link Vehicles", description = "Admin batch-link unowned vehicles to customers derived from order history")
+@Tag(
+        name = "Auto-Link Vehicles",
+        description = "Admin batch-link unowned vehicles to customers derived from order history")
 public class AutoLinkController {
 
     private final AutoLinkVehicleService autoLinkVehicleService;

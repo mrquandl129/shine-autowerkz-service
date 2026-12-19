@@ -33,7 +33,7 @@ public class OrderServiceDtl {
     @JoinColumn(name = "order_detail_code", referencedColumnName = "code", nullable = false)
     private OrderDetail orderDetail;
 
-    @Column(name = "service_catalog_code", nullable = false)
+    @Column(name = "service_catalog_code", nullable = false, length = 64)
     private String serviceCatalogCode;
 
     @Column(name = "adjusted_price_reason")

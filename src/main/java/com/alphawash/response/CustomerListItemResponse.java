@@ -20,6 +20,8 @@ public class CustomerListItemResponse {
     private UUID id;
     private String name;
     private String phone;
+    private String zaloName;
+    private String zaloContact;
     private String email;
     private String avatarUrl;
     private List<VehicleRefResponse> vehicles;

@@ -17,8 +17,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class CustomerListRepository {
 
-    private static final Set<String> SORTABLE_FIELDS =
-            Set.of("name", "totalSpending", "totalVisits", "lastVisitDate");
+    private static final Set<String> SORTABLE_FIELDS = Set.of("name", "totalSpending", "totalVisits", "lastVisitDate");
 
     private static final String FROM_JOIN =
             """
@@ -59,6 +58,8 @@ public class CustomerListRepository {
             UUID id,
             String customerName,
             String phone,
+            String zaloName,
+            String zaloContact,
             String email,
             String avatarUrl,
             String status,
@@ -88,6 +89,8 @@ public class CustomerListRepository {
                     c.id AS id,
                     c.customer_name AS customer_name,
                     c.phone AS phone,
+                    c.zalo_name AS zalo_name,
+                    c.zalo_contact AS zalo_contact,
                     c.email AS email,
                     c.avatar_url AS avatar_url,
                     COALESCE(c.status, 'ACTIVE') AS status,
@@ -116,6 +119,8 @@ public class CustomerListRepository {
                         (UUID) t.get("id"),
                         (String) t.get("customer_name"),
                         (String) t.get("phone"),
+                        (String) t.get("zalo_name"),
+                        (String) t.get("zalo_contact"),
                         (String) t.get("email"),
                         (String) t.get("avatar_url"),
                         (String) t.get("status"),
@@ -135,6 +140,8 @@ public class CustomerListRepository {
                     """
                     AND (c.customer_name ILIKE :search
                          OR c.phone ILIKE :search
+                         OR c.zalo_name ILIKE :search
+                         OR c.zalo_contact ILIKE :search
                          OR EXISTS (
                              SELECT 1 FROM vehicle v2
                              WHERE v2.customer_id = c.id

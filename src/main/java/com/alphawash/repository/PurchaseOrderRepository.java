@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {
     Optional<PurchaseOrder> findByCode(String code);
 
+    Optional<PurchaseOrder> findByCodeAndDeleteFlagFalse(String code);
+
     List<PurchaseOrder> findByDeleteFlagFalseOrderByCreatedAtDesc();
 
     long countByCodeStartingWith(String prefix);

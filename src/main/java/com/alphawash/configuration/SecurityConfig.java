@@ -2,12 +2,13 @@ package com.alphawash.configuration;
 
 import static com.alphawash.constant.Constant.API_ADMIN;
 import static com.alphawash.constant.Constant.API_AUTH;
+import static com.alphawash.constant.Constant.API_BLOG;
 import static com.alphawash.constant.Constant.API_SERVICE_CATEGORIES;
 
 import com.alphawash.util.JwtUtil;
-import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -23,7 +24,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -40,29 +40,32 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http,
-            JwtAuthenticationFilter jwtAuthFilter,
-            AuthenticationProvider authProvider)
+            HttpSecurity http, JwtAuthenticationFilter jwtAuthFilter, AuthenticationProvider authProvider)
             throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> {})
-                .authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.ERROR)
+                .authorizeHttpRequests(auth -> auth.requestMatchers(API_AUTH + "/**")
                         .permitAll()
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/v3/api-docs.yaml")
+                        .permitAll()
+                        // Servlet error dispatches must retain the original 5xx response.
+                        // Securing /error converts infrastructure failures into a misleading 401.
                         .requestMatchers("/error")
-                        .permitAll()
-                        .requestMatchers(API_AUTH + "/**")
-                        .permitAll()
-                        .requestMatchers(
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/v3/api-docs/**",
-                                "/v3/api-docs.yaml")
                         .permitAll()
                         .requestMatchers("/api/vehicles/check-plate")
                         .permitAll()
                         .requestMatchers("GET", API_SERVICE_CATEGORIES + "/**")
                         .permitAll()
+                        // These exact routes are authenticated by X-AI-Token in
+                        // the integration controller. No other /api/ai route
+                        // is opened by the security configuration.
+                        .requestMatchers("/api/ai/appointments", "/api/ai/appointments/by-key/**", "/api/ai/catalog")
+                        .permitAll()
+                        .requestMatchers("GET", API_BLOG + "/public", API_BLOG + "/public/**")
+                        .permitAll()
                         .requestMatchers(API_ADMIN + "/**")
+                        .hasRole("ADMIN")
+                        .requestMatchers(API_BLOG + "/**")
                         .hasRole("ADMIN")
                         .anyRequest()
                         .authenticated())

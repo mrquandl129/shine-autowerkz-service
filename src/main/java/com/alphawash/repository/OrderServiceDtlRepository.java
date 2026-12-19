@@ -23,6 +23,6 @@ public interface OrderServiceDtlRepository extends JpaRepository<OrderServiceDtl
             nativeQuery = true)
     void deleteByOrderDetailCodeAndServiceCatalogCodes(@Param("code") String code, @Param("codes") Set<String> codes);
 
-    @Query(value = "SELECT * FROM order_service_dtl WHERE order_detail_code = :code", nativeQuery = true)
+    @Query(value = "SELECT * FROM order_service_dtl WHERE order_detail_code = :code AND delete_flag = false", nativeQuery = true)
     List<OrderServiceDtl> findByOrderDetailCode(@Param("code") String code);
 }

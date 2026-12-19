@@ -22,4 +22,4 @@ CREATE TABLE IF NOT EXISTS merge_vehicle_log (
     exclusive_key                    INT DEFAULT 0
 );
 
-CREATE INDEX idx_merge_vehicle_log_merge_date ON merge_vehicle_log (merge_date DESC);
+CREATE INDEX IF NOT EXISTS idx_merge_vehicle_log_merge_date ON merge_vehicle_log (merge_date DESC);

@@ -44,6 +44,7 @@ public class Constant {
     public static final String API_SERVICES = API + "/services";
     public static final String API_SERVICE_CATEGORIES = API + "/service-categories";
     public static final String API_QUOTES = API + "/quotes";
+    public static final String API_BLOG = API + "/blog";
     public static final String API_DUPLICATE_VEHICLES = API_ADMIN + "/duplicate-vehicles";
     public static final String API_AUTO_LINK = API_ADMIN + "/auto-link";
     public static final String EXECUTE_ENDPOINT = "/execute";

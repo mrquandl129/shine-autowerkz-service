@@ -32,7 +32,8 @@ public class ProductImportController {
         ByteArrayResource resource = importService.generateTemplate();
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=product_import_template.xlsx")
-                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .contentType(
+                        MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .contentLength(resource.contentLength())
                 .body(resource);
     }
@@ -57,7 +58,8 @@ public class ProductImportController {
         try {
             InputStream inputStream = file.getInputStream();
             ProductImportPreviewDto preview = importService.parseAndValidate(inputStream, file.getOriginalFilename());
-            ProductImportResultDto result = importService.importProducts(preview, importMode, file.getOriginalFilename());
+            ProductImportResultDto result =
+                    importService.importProducts(preview, importMode, file.getOriginalFilename());
             return ResponseEntity.ok(result);
         } catch (Exception e) {
             return ResponseEntity.internalServerError().build();
@@ -73,7 +75,8 @@ public class ProductImportController {
             ByteArrayResource resource = importService.generateErrorReport(preview);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=import_errors.xlsx")
-                    .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    .contentType(MediaType.parseMediaType(
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                     .contentLength(resource.contentLength())
                     .body(resource);
         } catch (Exception e) {

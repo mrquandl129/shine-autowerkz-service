@@ -20,10 +20,25 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
     @Query(value = "SELECT COUNT(*) FROM order_detail WHERE DATE(created_at) = :date", nativeQuery = true)
     long countByDay(@Param("date") LocalDate date);
 
+    @Query(value = """
+            WITH allocated AS (
+                INSERT INTO daily_sequence(date_code, current_number)
+                SELECT :dayKey, COALESCE(MAX(SPLIT_PART(code, '-', 3)::INTEGER), 0) + 1
+                FROM order_detail WHERE code ~ ('^' || :prefix || '-[0-9]+$')
+                ON CONFLICT (date_code) DO UPDATE
+                    SET current_number = GREATEST(daily_sequence.current_number + 1, EXCLUDED.current_number)
+                RETURNING current_number
+            )
+            SELECT current_number FROM allocated
+            """, nativeQuery = true)
+    long allocateNextDetailNumber(@Param("dayKey") String dayKey, @Param("prefix") String prefix);
+
     @Query(value = "SELECT * FROM order_detail WHERE code = :code AND delete_flag = false", nativeQuery = true)
     Optional<OrderDetail> findByCode(@Param("code") String code);
 
     List<OrderDetail> findByOrder_Code(String orderCode);
+
+    List<OrderDetail> findByOrder_CodeAndDeleteFlagFalse(String orderCode);
 
     List<OrderDetail> findByOrder_CodeIn(List<String> orderCodes);
 

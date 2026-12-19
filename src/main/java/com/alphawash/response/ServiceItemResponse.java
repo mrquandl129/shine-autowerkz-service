@@ -18,6 +18,7 @@ public class ServiceItemResponse {
     private String name;
     /** Code danh mục: ưu tiên categoryCode (dynamic), fallback về enum name */
     private String category;
+
     private String categoryCode;
     private String brand;
     private String typeDetail;

@@ -12,13 +12,16 @@ public interface BrandRepository extends JpaRepository<Brand, Long> {
     List<Object[]> getBrandWithModel();
 
     @Query(value = "SELECT * FROM get_models_by_brand_code(:brandCode)", nativeQuery = true)
-    List<Object[]> findModelsByBrandId(@Param("brandCode") String brandCode);
+    List<Object[]> findModelsByBrandCode(@Param("brandCode") String brandCode);
 
     Optional<Brand> findByCode(String code);
 
-    @Query(value = """
+    @Query(
+            value =
+                    """
         SELECT 'B' || LPAD((COALESCE(MAX(SUBSTRING(code, 2)::INT), 0) + 1)::TEXT, 4, '0')
         FROM brands
-        """, nativeQuery = true)
+        """,
+            nativeQuery = true)
     String generateBrandCode();
 }

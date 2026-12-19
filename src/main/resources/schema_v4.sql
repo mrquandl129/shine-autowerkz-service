@@ -1,12 +1,14 @@
-DROP TABLE IF EXISTS alphawash_db_v4;
-
-CREATE DATABASE alphawash_db_v4;
-
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
-CREATE TYPE size AS ENUM ('S', 'M', 'L');
+DO $$
+BEGIN
+    CREATE TYPE size AS ENUM ('S', 'M', 'L', 'XL');
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END
+$$;
 
-CREATE TABLE service_type
+CREATE TABLE IF NOT EXISTS service_type
 (
     id                SERIAL,
     code              VARCHAR(20) UNIQUE NOT NULL,
@@ -20,7 +22,7 @@ CREATE TABLE service_type
     PRIMARY KEY (id, code)
 );
 
-CREATE TABLE service
+CREATE TABLE IF NOT EXISTS service
 (
     id                SERIAL,
     code              VARCHAR(20) UNIQUE NOT NULL,
@@ -37,7 +39,7 @@ CREATE TABLE service
     PRIMARY KEY (id, code)
 );
 
-CREATE TABLE service_catalog
+CREATE TABLE IF NOT EXISTS service_catalog
 (
     id            SERIAL,
     code          VARCHAR(20) UNIQUE                    NOT NULL,
@@ -53,7 +55,7 @@ CREATE TABLE service_catalog
     PRIMARY KEY (id, code)
 );
 
-CREATE TABLE employee
+CREATE TABLE IF NOT EXISTS employee
 (
     id              SERIAL,
     name            VARCHAR(50)        NOT NULL,
@@ -74,7 +76,7 @@ CREATE TABLE employee
     PRIMARY KEY (id)
 );
 
-CREATE TABLE employee_skill
+CREATE TABLE IF NOT EXISTS employee_skill
 (
     id            SERIAL,
     employee_id   SERIAL REFERENCES employee (id),
@@ -88,7 +90,7 @@ CREATE TABLE employee_skill
     PRIMARY KEY (id)
 );
 
-CREATE TABLE customer
+CREATE TABLE IF NOT EXISTS customer
 (
     id            UUID      DEFAULT uuid_generate_v4(),
     customer_name VARCHAR(100),
@@ -103,7 +105,7 @@ CREATE TABLE customer
     PRIMARY KEY (id)
 );
 
-CREATE TABLE brands
+CREATE TABLE IF NOT EXISTS brands
 (
     id            SERIAL,
     code          VARCHAR(20) UNIQUE NOT NULL,
@@ -117,13 +119,14 @@ CREATE TABLE brands
     PRIMARY KEY (id, code)
 );
 
-CREATE TABLE model
+CREATE TABLE IF NOT EXISTS model
 (
     id            SERIAL,
     code          VARCHAR(20) UNIQUE NOT NULL,
     model_name    VARCHAR(50)        NOT NULL,
-    size          VARCHAR(5)         NOT NULL,
+    size          SIZE               NOT NULL,
     brand_code    VARCHAR(20) REFERENCES brands (code),
+    note          TEXT,
     delete_flag   BOOLEAN   DEFAULT FALSE,
     created_by    VARCHAR(50),
     updated_by    VARCHAR(50),
@@ -132,7 +135,7 @@ CREATE TABLE model
     exclusive_key INT       DEFAULT 0,
     PRIMARY KEY (id, code)
 );
-CREATE TABLE vehicle
+CREATE TABLE IF NOT EXISTS vehicle
 (
     id            UUID      DEFAULT uuid_generate_v4(),
     license_plate VARCHAR(8) UNIQUE NOT NULL,
@@ -152,7 +155,7 @@ CREATE TABLE vehicle
 );
 
 
-CREATE TABLE orders
+CREATE TABLE IF NOT EXISTS orders
 (
     id             UUID        DEFAULT uuid_generate_v4(),
     code           VARCHAR(20) UNIQUE NOT NULL,
@@ -176,33 +179,93 @@ CREATE TABLE orders
     PRIMARY KEY (id, code)
 );
 
-CREATE TABLE order_detail
+CREATE INDEX IF NOT EXISTS idx_orders_date ON orders (date);
+
+CREATE TABLE IF NOT EXISTS order_detail
 (
-    id                   UUID        DEFAULT uuid_generate_v4(),
-    code                 VARCHAR(20) UNIQUE NOT NULL,
-    order_code           VARCHAR(20) REFERENCES orders (code)  NOT NULL,
-    employee_id          TEXT,
-    status               VARCHAR(20) DEFAULT 'PENDING',
-    vehicle_id           UUID REFERENCES vehicle (id)          NOT NULL,
-    note                 TEXT,
-    delete_flag          BOOLEAN     DEFAULT FALSE,
-    created_by           VARCHAR(50),
-    updated_by           VARCHAR(50),
-    created_at           TIMESTAMP   DEFAULT CURRENT_TIMESTAMP,
-    updated_at           TIMESTAMP   DEFAULT CURRENT_TIMESTAMP,
-    exclusive_key        INT         DEFAULT 0,
+    id            UUID        DEFAULT uuid_generate_v4(),
+    code          VARCHAR(20) UNIQUE                   NOT NULL,
+    order_code    VARCHAR(20) REFERENCES orders (code) NOT NULL,
+    employee_id   TEXT,
+    status        VARCHAR(20) DEFAULT 'PENDING',
+    vehicle_id    UUID REFERENCES vehicle (id)         NOT NULL,
+    note          TEXT,
+    delete_flag   BOOLEAN     DEFAULT FALSE,
+    created_by    VARCHAR(50),
+    updated_by    VARCHAR(50),
+    created_at    TIMESTAMP   DEFAULT CURRENT_TIMESTAMP,
+    updated_at    TIMESTAMP   DEFAULT CURRENT_TIMESTAMP,
+    exclusive_key INT         DEFAULT 0,
     PRIMARY KEY (id, code)
 );
 
-CREATE TABLE order_service_dtl (
-    code                 VARCHAR(20) UNIQUE NOT NULL PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS order_service_dtl
+(
+    code                 VARCHAR(20) UNIQUE                         NOT NULL PRIMARY KEY,
     order_detail_code    VARCHAR(20) REFERENCES order_detail (code) NOT NULL,
-    service_catalog_code VARCHAR(20) NOT NULL,
-    delete_flag          BOOLEAN     DEFAULT FALSE,
+    service_catalog_code VARCHAR(64)                                NOT NULL,
+    legacy_catalog_code  VARCHAR(64) GENERATED ALWAYS AS
+        (CASE WHEN LEFT(service_catalog_code, 3) <> 'SI_' THEN service_catalog_code END) STORED,
+    service_item_id       UUID GENERATED ALWAYS AS
+        (CASE WHEN LEFT(service_catalog_code, 3) = 'SI_' THEN SUBSTRING(service_catalog_code FROM 4)::UUID END) STORED,
+    delete_flag          BOOLEAN   DEFAULT FALSE,
     created_by           VARCHAR(50),
     updated_by           VARCHAR(50),
-    created_at           TIMESTAMP   DEFAULT CURRENT_TIMESTAMP,
-    updated_at           TIMESTAMP   DEFAULT CURRENT_TIMESTAMP,
-    exclusive_key        INT         DEFAULT 0,
+    created_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    exclusive_key        INT       DEFAULT 0,
     UNIQUE (order_detail_code, service_catalog_code)
+);
+
+ALTER TABLE order_service_dtl
+    ADD COLUMN IF NOT EXISTS adjusted_price_reason VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS adjusted_price NUMERIC(18,2),
+    ADD COLUMN IF NOT EXISTS adjusted_price_flag BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS quantity INT DEFAULT 1 NOT NULL;
+
+CREATE TABLE IF NOT EXISTS service_combo
+(
+    id            SERIAL,
+    code          VARCHAR(20) NOT NULL,
+    combo_name    VARCHAR(200),
+    price         NUMERIC,
+    note          TEXT,
+    delete_flag   BOOLEAN   DEFAULT FALSE,
+    created_by    VARCHAR(50),
+    updated_by    VARCHAR(50),
+    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    exclusive_key INT       DEFAULT 0,
+    PRIMARY KEY (code)
+);
+
+CREATE TABLE IF NOT EXISTS service_combo_dtl
+(
+    id                   SERIAL,
+    code                 varchar(20) UNIQUE NOT NULL,
+    combo_code           VARCHAR(20)        NOT NULL,
+    service_catalog_code VARCHAR(20)        NOT NULL,
+    delete_flag          BOOLEAN   DEFAULT FALSE,
+    created_by           VARCHAR(50),
+    updated_by           VARCHAR(50),
+    created_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    exclusive_key        INT       DEFAULT 0,
+    PRIMARY KEY (code),
+    UNIQUE (combo_code, service_catalog_code)
+);
+
+CREATE TABLE IF NOT EXISTS daily_sequence
+(
+    date_code      VARCHAR(10) PRIMARY KEY,
+    current_number INT DEFAULT 0
+);
+
+
+CREATE TABLE IF NOT EXISTS service_sequence_code
+(
+    code          VARCHAR(20),
+    current_value INT NOT NULL,
+    max_value     INT NOT NULL,
+    PRIMARY KEY (code)
 );

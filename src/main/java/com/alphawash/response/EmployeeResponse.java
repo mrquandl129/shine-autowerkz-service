@@ -20,5 +20,10 @@ public class EmployeeResponse {
     String identityNumber;
     LocalDateTime joinDate;
     String workStatus;
+    String position;
+    String employmentType;
+    String email;
+    LocalDateTime resignDate;
+    String profileUrl;
     String note;
 }

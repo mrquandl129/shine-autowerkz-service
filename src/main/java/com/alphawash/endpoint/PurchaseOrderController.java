@@ -42,14 +42,18 @@ public class PurchaseOrderController {
 
     @Operation(summary = "Update a purchase order")
     @PatchMapping(UPDATE_ENDPOINT + "/code/{code}")
-    public ResponseEntity<PurchaseOrderDto> update(@PathVariable String code, @RequestBody PurchaseOrderRequest request) {
+    public ResponseEntity<PurchaseOrderDto> update(
+            @PathVariable String code, @RequestBody PurchaseOrderRequest request) {
         PurchaseOrderDto updated = service.update(code, request);
-        return updated != null ? ResponseEntity.ok(updated) : ResponseEntity.notFound().build();
+        return updated != null
+                ? ResponseEntity.ok(updated)
+                : ResponseEntity.notFound().build();
     }
 
     @Operation(summary = "Receive items for a purchase order")
     @PostMapping(RECEIVE_ENDPOINT + "/code/{code}")
-    public ResponseEntity<PurchaseOrderDto> receive(@PathVariable String code, @RequestBody PurchaseOrderReceiveRequest request) {
+    public ResponseEntity<PurchaseOrderDto> receive(
+            @PathVariable String code, @RequestBody PurchaseOrderReceiveRequest request) {
         return ResponseEntity.ok(service.receive(code, request));
     }
 

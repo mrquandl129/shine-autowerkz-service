@@ -29,7 +29,7 @@ public class OrderConverter {
 
         // Bước 1: gom tất cả employee ID
         for (Object[] row : rows) {
-            String empStr = (String) row[19];
+            String empStr = (String) row[19]; // chú ý index, tùy query
             if (empStr != null && !empStr.isBlank()) {
                 for (String idStr : empStr.split(",")) {
                     try {
@@ -44,20 +44,20 @@ public class OrderConverter {
         Map<Long, Employee> employeeMap = employeeRepository.findAllById(allEmployeeIds).stream()
                 .collect(Collectors.toMap(Employee::getId, Function.identity()));
 
-        // Bước 3: batch load service_item cho new-system services (SI_<uuid> codes)
-        Set<UUID> serviceItemIds = new HashSet<>();
+        Set<UUID> itemIds = new HashSet<>();
         for (Object[] row : rows) {
-            // osd_catalog_code là cột mới nhất — index 42
-            String osdCatalogCode = row.length > 42 ? (String) row[42] : null;
-            if (osdCatalogCode != null && osdCatalogCode.startsWith("SI_")) {
+            String code = row.length > 42 ? (String) row[42] : null;
+            if (code != null && code.startsWith("SI_")) {
                 try {
-                    serviceItemIds.add(UUID.fromString(osdCatalogCode.substring(3)));
+                    itemIds.add(UUID.fromString(code.substring(3)));
                 } catch (IllegalArgumentException ignored) {
+                    // A historical malformed code can still be displayed by its stored key.
                 }
             }
         }
-        Map<UUID, ServiceItem> serviceItemMap = serviceItemRepository.findAllById(serviceItemIds)
-                .stream().collect(Collectors.toMap(ServiceItem::getId, Function.identity()));
+        Map<UUID, ServiceItem> itemMap = itemIds.isEmpty() ? Map.of()
+                : serviceItemRepository.findAllById(itemIds).stream()
+                        .collect(Collectors.toMap(ServiceItem::getId, Function.identity()));
 
         for (Object[] row : rows) {
             int i = 0;
@@ -103,19 +103,19 @@ public class OrderConverter {
             String serviceName = (String) row[i++];
             String serviceTypeCode = (String) row[i++];
 
+            // Các cột mới từ order_service_dtl
             BigDecimal adjustedPrice = (BigDecimal) row[i++];
             Boolean adjustedPriceFlag = (Boolean) row[i++];
             String adjustedPriceReason = (String) row[i++];
-            Integer quantity = row[i] != null ? ((Number) row[i]).intValue() : 1; i++;
+            Integer quantity = row[i] != null ? ((Number) row[i]).intValue() : 1;
+            i++;
 
             Long scId = row[i] != null ? ((Number) row[i]).longValue() : null;
             i++;
             String scCode = (String) row[i++];
             BigDecimal scPrice = (BigDecimal) row[i++];
             String scSize = (String) row[i++];
-
-            // Cột mới: osd.service_catalog_code — index 42
-            String osdCatalogCode = row.length > 42 ? (String) row[42] : null;
+            String storedServiceCode = row.length > 42 ? (String) row[42] : null;
 
             // === ORDER ===
             OrderFullDto order = orderMap.computeIfAbsent(orderId, id -> {
@@ -192,60 +192,50 @@ public class OrderConverter {
                 }
             }
 
-            // === SERVICE ===
-            // Điều kiện: osd tồn tại (osdCatalogCode != null) HOẶC old-system service (serviceId != null)
-            if (serviceId != null || osdCatalogCode != null) {
-                OrderFullDto.ServiceDTO serviceDto = new OrderFullDto.ServiceDTO();
+            // === SERVICE (may be null from LEFT JOIN) ===
+            if (serviceId != null) {
+                OrderFullDto.ServiceDTO service = new OrderFullDto.ServiceDTO();
+                service.setId(serviceId);
+                service.setServiceCode(serviceCode);
+                service.setServiceName(serviceName);
+                service.setServiceTypeCode(serviceTypeCode);
+                service.setAdjustedPrice(adjustedPrice);
+                service.setAdjustedPriceFlag(adjustedPriceFlag);
+                service.setAdjustedPriceReason(adjustedPriceReason);
+                service.setQuantity(quantity);
 
-                if (serviceId != null) {
-                    // Old-system service: lấy từ bảng service và service_catalog
-                    serviceDto.setId(serviceId);
-                    serviceDto.setServiceCode(serviceCode);
-                    serviceDto.setServiceName(serviceName);
-                    serviceDto.setServiceTypeCode(serviceTypeCode);
+                OrderFullDto.ServiceCatalogDTO sc = new OrderFullDto.ServiceCatalogDTO();
+                sc.setId(scId);
+                sc.setCode(scCode);
+                sc.setListedPrice(scPrice);
+                sc.setSize(scSize);
+                service.setServiceCatalog(sc);
 
-                    OrderFullDto.ServiceCatalogDTO sc = new OrderFullDto.ServiceCatalogDTO();
-                    sc.setId(scId);
-                    sc.setCode(scCode);
-                    sc.setListedPrice(scPrice);
-                    sc.setSize(scSize);
-                    serviceDto.setServiceCatalog(sc);
-
-                } else {
-                    // New-system service: catalog code là "SI_<uuid>", lookup từ service_item
-                    String itemName = osdCatalogCode; // fallback nếu không tìm thấy
-                    UUID itemUuid = null;
-                    if (osdCatalogCode.startsWith("SI_")) {
-                        try {
-                            itemUuid = UUID.fromString(osdCatalogCode.substring(3));
-                            ServiceItem si = serviceItemMap.get(itemUuid);
-                            if (si != null) {
-                                itemName = si.getName();
-                            }
-                        } catch (IllegalArgumentException ignored) {
-                        }
-                    }
-
-                    serviceDto.setId(-1L); // không có integer ID trong old system
-                    serviceDto.setServiceCode(itemUuid != null ? itemUuid.toString() : osdCatalogCode);
-                    serviceDto.setServiceName(itemName);
-                    serviceDto.setServiceTypeCode(null);
-
-                    // Catalog DTO với code "SI_<uuid>" — FE dùng để nhận biết new-system service
-                    OrderFullDto.ServiceCatalogDTO sc = new OrderFullDto.ServiceCatalogDTO();
-                    sc.setId(null);
-                    sc.setCode(osdCatalogCode);         // "SI_<uuid>"
-                    sc.setListedPrice(adjustedPrice);   // giá niêm yết = giá đã thanh toán
-                    sc.setSize(size);                   // size xe (từ model) — hiển thị cột "Loại xe" trên hoá đơn
-                    serviceDto.setServiceCatalog(sc);
+                detail.getService().add(service);
+            } else if (storedServiceCode != null && storedServiceCode.startsWith("SI_")) {
+                ServiceItem item = null;
+                String itemId = storedServiceCode.substring(3);
+                try {
+                    item = itemMap.get(UUID.fromString(itemId));
+                } catch (IllegalArgumentException ignored) {
+                    // Preserve the invoice even if historical catalog metadata is unavailable.
                 }
+                OrderFullDto.ServiceDTO service = new OrderFullDto.ServiceDTO();
+                service.setId(-1L);
+                service.setServiceCode(itemId);
+                service.setServiceName(item != null ? item.getName() : storedServiceCode);
+                service.setServiceTypeCode(item != null ? item.getCategoryCode() : null);
+                service.setAdjustedPrice(adjustedPrice);
+                service.setAdjustedPriceFlag(adjustedPriceFlag);
+                service.setAdjustedPriceReason(adjustedPriceReason);
+                service.setQuantity(quantity);
 
-                serviceDto.setAdjustedPrice(adjustedPrice);
-                serviceDto.setAdjustedPriceFlag(adjustedPriceFlag);
-                serviceDto.setAdjustedPriceReason(adjustedPriceReason);
-                serviceDto.setQuantity(quantity);
-
-                detail.getService().add(serviceDto);
+                OrderFullDto.ServiceCatalogDTO catalog = new OrderFullDto.ServiceCatalogDTO();
+                catalog.setCode(storedServiceCode);
+                catalog.setListedPrice(adjustedPrice);
+                catalog.setSize(size);
+                service.setServiceCatalog(catalog);
+                detail.getService().add(service);
             }
         }
 
@@ -267,7 +257,8 @@ public class OrderConverter {
                     p.setAdjustedPriceReason(opd.getAdjustedPriceReason());
                     p.setDiscount(opd.getDiscount());
                     p.setNote(opd.getNote());
-                    p.setCurrentStock(opd.getProduct() != null ? opd.getProduct().getCurrentStock() : null);
+                    p.setCurrentStock(
+                            opd.getProduct() != null ? opd.getProduct().getCurrentStock() : null);
                     p.setUnit(opd.getProduct() != null ? opd.getProduct().getUnit() : null);
                     productDtos.add(p);
                 }
