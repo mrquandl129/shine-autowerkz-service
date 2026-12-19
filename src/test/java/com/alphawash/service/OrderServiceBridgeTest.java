@@ -50,7 +50,7 @@ class OrderServiceBridgeTest {
     void prepareVehicle() {
         vehicle = Vehicle.builder().licensePlate("TEST123")
                 .brand(new Brand()).model(new Model()).build();
-        lenient().when(vehicles.findByLicensePlate("TEST123")).thenReturn(Optional.of(vehicle));
+        lenient().when(vehicles.findActiveByLicensePlate("TEST123")).thenReturn(Optional.of(vehicle));
         lenient().when(orders.save(any())).thenAnswer(invocation -> {
             Order order = invocation.getArgument(0);
             if (order.getId() == null) order.setId(orderId);
@@ -111,14 +111,14 @@ class OrderServiceBridgeTest {
     }
 
     @Test
-    void rejectsMissingZeroAndNegativePricesOnCreate() {
+    void rejectsMissingAndNegativePricesOnCreate() {
         activeItem();
-        for (BigDecimal price : new BigDecimal[] {null, BigDecimal.ZERO, new BigDecimal("-1")}) {
+        for (BigDecimal price : new BigDecimal[] {null, new BigDecimal("-1")}) {
             var request = new OrderCreateRequest.ServiceCreateRequest(null, itemId.toString(), price,
                     false, null, 1);
             BusinessException error = assertThrows(BusinessException.class,
                     () -> service.createOrder(createRequest(List.of(request))));
-            assertTrue(error.getMessage().contains("giá lớn hơn 0"));
+            assertTrue(error.getMessage().contains("không được để trống hoặc âm"));
         }
         verify(serviceDetails, never()).save(any());
     }
@@ -155,17 +155,34 @@ class OrderServiceBridgeTest {
     }
 
     @Test
+    void acceptsZeroPriceAsGiftedServiceOnUpdate() {
+        activeItem();
+        Order order = ownedDetail();
+        OrderServiceDtl existing = OrderServiceDtl.builder().code("EXISTING")
+                .serviceCatalogCode("SI_" + itemId).build();
+        when(serviceDetails.findByOrderDetailCode("OD-TEST")).thenReturn(List.of(existing));
+        var request = new OrderUpdateRequest.ServiceUpdateRequest("SI_" + itemId, null,
+                BigDecimal.ZERO, true, "Tặng dịch vụ", 1);
+
+        service.updateOrder(updateRequest(order.getId(), "OD-TEST", List.of(request)));
+
+        verify(serviceDetails).save(existing);
+        assertEquals(0, BigDecimal.ZERO.compareTo(existing.getAdjustedPrice()));
+        assertEquals("Tặng dịch vụ", existing.getAdjustedPriceReason());
+    }
+
+    @Test
     void rejectsInvalidPriceAndInactiveItemBeforeRemovingAnyExistingLinesOnUpdate() {
         activeItem();
         Order order = ownedDetail();
         when(serviceDetails.findByOrderDetailCode("OD-TEST")).thenReturn(List.of(
                 OrderServiceDtl.builder().code("OLD").serviceCatalogCode("SC001").build()));
-        for (BigDecimal price : new BigDecimal[] {null, BigDecimal.ZERO, new BigDecimal("-1")}) {
+        for (BigDecimal price : new BigDecimal[] {null, new BigDecimal("-1")}) {
             var request = new OrderUpdateRequest.ServiceUpdateRequest(null, itemId.toString(), price,
                     false, null, 1);
             BusinessException error = assertThrows(BusinessException.class,
                     () -> service.updateOrder(updateRequest(order.getId(), "OD-TEST", List.of(request))));
-            assertTrue(error.getMessage().contains("giá lớn hơn 0"));
+            assertTrue(error.getMessage().contains("không được để trống hoặc âm"));
         }
         when(items.findById(itemId)).thenReturn(Optional.of(ServiceItem.builder().id(itemId).active(false).build()));
         var inactive = new OrderUpdateRequest.ServiceUpdateRequest(null, itemId.toString(), BigDecimal.ONE,

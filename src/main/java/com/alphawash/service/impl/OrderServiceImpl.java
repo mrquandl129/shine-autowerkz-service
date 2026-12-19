@@ -34,6 +34,7 @@ import com.alphawash.service.InventoryService;
 import com.alphawash.service.OrderService;
 import com.alphawash.util.CollectionUtils;
 import com.alphawash.util.DateTimeUtils;
+import com.alphawash.util.LicensePlateUtil;
 import com.alphawash.util.ObjectUtils;
 import com.alphawash.util.StringUtils;
 import java.math.BigDecimal;
@@ -150,7 +151,7 @@ public class OrderServiceImpl implements OrderService {
             }
 
             Vehicle vehicle = vehicleRepository
-                    .findByLicensePlate(detailReq.licensePlate())
+                    .findActiveByLicensePlate(detailReq.licensePlate())
                     .orElse(null);
 
             if (vehicle == null) {
@@ -173,6 +174,7 @@ public class OrderServiceImpl implements OrderService {
 
                 vehicle = Vehicle.builder()
                         .licensePlate(detailReq.licensePlate())
+                        .normalizedLicensePlate(LicensePlateUtil.normalize(detailReq.licensePlate()))
                         .brand(brand)
                         .model(model)
                         .customer(customer)
@@ -345,8 +347,9 @@ public class OrderServiceImpl implements OrderService {
                 && (!item.isActive() || Boolean.TRUE.equals(item.getDeleteFlag()))) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Dịch vụ mới không tồn tại hoặc đã ẩn");
         }
-        if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Dịch vụ mới phải có giá lớn hơn 0");
+        // Giá 0đ hợp lệ: dịch vụ tặng / miễn phí. Chỉ chặn thiếu giá hoặc giá âm.
+        if (price == null || price.signum() < 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Giá dịch vụ không được để trống hoặc âm");
         }
         return "SI_" + item.getId();
     }
@@ -425,7 +428,7 @@ public class OrderServiceImpl implements OrderService {
             }
 
             Vehicle detailVehicle =
-                    vehicleRepository.findByLicensePlate(plateSrc).orElse(null);
+                    vehicleRepository.findActiveByLicensePlate(plateSrc).orElse(null);
 
             if (detailVehicle == null) {
                 // Xe chưa tồn tại → tạo mới
@@ -448,6 +451,7 @@ public class OrderServiceImpl implements OrderService {
 
                 detailVehicle = Vehicle.builder()
                         .licensePlate(plateSrc)
+                        .normalizedLicensePlate(LicensePlateUtil.normalize(plateSrc))
                         .brand(brand)
                         .model(model)
                         .customer(customer)

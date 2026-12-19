@@ -1,6 +1,9 @@
 package com.alphawash.repository;
 
 import com.alphawash.entity.Vehicle;
+import com.alphawash.util.LicensePlateUtil;
+import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,11 +20,42 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
 
     List<Vehicle> findByCustomerIdInAndDeleteFlagFalse(List<UUID> customerIds);
 
-    Optional<Vehicle> findByLicensePlate(String licensePlate);
-
-    Optional<Vehicle> findByNormalizedLicensePlateAndDeleteFlagFalse(String normalizedLicensePlate);
+    List<Vehicle> findAllByLicensePlateAndDeleteFlagFalse(String licensePlate);
 
     List<Vehicle> findAllByNormalizedLicensePlateAndDeleteFlagFalse(String normalizedLicensePlate);
+
+    /**
+     * Xe đang dùng (chưa xoá) theo biển số chuẩn hoá. Dữ liệu cũ có thể còn nhiều bản ghi trùng
+     * biển số (khác hoa/thường, dấu cách); khi đó chọn xe đã có chủ, rồi xe tạo sớm nhất,
+     * thay vì ném lỗi "Query did not return a unique result".
+     */
+    default Optional<Vehicle> findByNormalizedLicensePlateAndDeleteFlagFalse(String normalizedLicensePlate) {
+        if (normalizedLicensePlate == null || normalizedLicensePlate.isBlank()) {
+            return Optional.empty();
+        }
+        return pickPreferred(findAllByNormalizedLicensePlateAndDeleteFlagFalse(normalizedLicensePlate));
+    }
+
+    /**
+     * Xe đang dùng theo biển số nhập vào: khớp đúng chuỗi trước, sau đó khớp theo biển số chuẩn hoá.
+     * Bỏ qua xe đã xoá mềm.
+     */
+    default Optional<Vehicle> findActiveByLicensePlate(String licensePlate) {
+        if (licensePlate == null || licensePlate.isBlank()) {
+            return Optional.empty();
+        }
+        Optional<Vehicle> exact = pickPreferred(findAllByLicensePlateAndDeleteFlagFalse(licensePlate));
+        if (exact.isPresent()) {
+            return exact;
+        }
+        return findByNormalizedLicensePlateAndDeleteFlagFalse(LicensePlateUtil.normalize(licensePlate));
+    }
+
+    private static Optional<Vehicle> pickPreferred(List<Vehicle> vehicles) {
+        return vehicles.stream()
+                .min(Comparator.comparing((Vehicle v) -> v.getCustomer() == null)
+                        .thenComparing(Vehicle::getCreatedAt, Comparator.nullsLast(Comparator.<LocalDateTime>naturalOrder())));
+    }
 
     @Query(
             value =

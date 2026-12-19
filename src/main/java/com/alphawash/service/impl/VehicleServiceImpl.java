@@ -134,7 +134,7 @@ public class VehicleServiceImpl implements VehicleService {
 
     @Override
     public VehicleDto findByLicensePlate(String licensePlate) {
-        var vehicle = repository.findByLicensePlate(licensePlate);
+        var vehicle = repository.findActiveByLicensePlate(licensePlate);
         if (vehicle.isPresent()) {
             return VehicleConverter.INSTANCE.toDto(vehicle.get());
         } else {

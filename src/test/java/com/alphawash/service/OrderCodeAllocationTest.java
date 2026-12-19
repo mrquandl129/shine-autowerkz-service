@@ -51,7 +51,7 @@ class OrderCodeAllocationTest {
         when(details.allocateNextDetailNumber("D" + date, "OD-" + date))
                 .thenAnswer(i -> detailNumbers.incrementAndGet());
         Vehicle vehicle = Vehicle.builder().licensePlate("TEST123").brand(new Brand()).model(new Model()).build();
-        when(vehicles.findByLicensePlate("TEST123")).thenReturn(Optional.of(vehicle));
+        when(vehicles.findActiveByLicensePlate("TEST123")).thenReturn(Optional.of(vehicle));
         List<Order> savedOrders = new ArrayList<>();
         when(orders.save(any())).thenAnswer(invocation -> {
             Order order = invocation.getArgument(0);
