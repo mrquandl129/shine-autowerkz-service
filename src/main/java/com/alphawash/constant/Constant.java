@@ -39,6 +39,7 @@ public class Constant {
     public static final String API_PURCHASE_ORDERS = API + "/purchase-orders";
     public static final String RECEIVE_ENDPOINT = "/receive";
     public static final String API_DASHBOARD = API + "/dashboard";
+    public static final String API_BONUS = API + "/bonus";
     public static final String API_CUSTOMER_SEGMENTS = API + "/customer-segments";
     public static final String API_ADMIN = API + "/admin";
     public static final String API_SERVICES = API + "/services";
